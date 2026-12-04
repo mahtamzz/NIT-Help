@@ -7,7 +7,7 @@ async function bootstrap() {
     serviceName: 'Core Service',
     serviceSlug: 'core',
     swaggerTitle: 'NIT-Help Core Service API',
-    swaggerDescription: 'سرویس هسته سامانه شامل کاتالوگ خدمات، دپارتمان‌ها و چرخه کامل تیکتینگ',
+    swaggerDescription: 'Core Service (Service Categories, Departments and Ticketing Cycle)',
     httpPort: Number(process.env.CORE_PORT || process.env.PORT || 4002),
     tcpPort: Number(process.env.CORE_TCP_PORT || 4102),
   });

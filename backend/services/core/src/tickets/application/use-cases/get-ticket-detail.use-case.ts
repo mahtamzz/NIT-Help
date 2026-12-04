@@ -72,7 +72,7 @@ export class GetTicketDetailUseCase {
       priority: ticket.priority,
       requesterId: ticket.requesterId,
       requesterName: requester?.fullName || 'کاربر سامانه',
-      requesterEmail: requester?.email || '',
+      requesterEmail: requester?.email ?? null,
       requesterUsername: requester?.username || '',
       serviceId: ticket.serviceId,
       serviceName: ticket.service.name,

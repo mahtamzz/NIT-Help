@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useTheme } from '@/hooks/useTheme';
-import { RoleLabelsPersian } from '@nit-help/shared';
+import { RoleLabelsPersian, UserRole } from '@nit-help/shared';
 import { toPersianDigits } from '@/lib/utils';
+import { StudentEmailDialog } from '@/components/StudentEmailDialog';
 import {
   Menu,
   Bell,
@@ -10,7 +11,7 @@ import {
   Moon,
   LogOut,
   User as UserIcon,
-  CheckCircle,
+  Mail,
   ExternalLink,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -25,6 +26,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
 
   // Poll or fetch notifications
   const { data: notifData } = useQuery({
@@ -136,6 +138,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
           )}
         </div>
 
+        {/* Student Email Action */}
+        {user?.role === UserRole.STUDENT && (
+          <button
+            type="button"
+            onClick={() => setEmailDialogOpen(true)}
+            className={`relative flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+              user.email
+                ? 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
+            }`}
+            title={user.email ? `ایمیل ثبت‌شده: ${user.email}` : 'افزودن ایمیل برای دریافت وضعیت تیکت‌ها'}
+          >
+            <Mail className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">
+              {user.email ? 'ایمیل اطلاع‌رسانی' : 'ثبت ایمیل'}
+            </span>
+            {!user.email && (
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+            )}
+          </button>
+        )}
+
         {/* User Profile Info */}
         <div className="flex items-center gap-2 border-r border-border pr-2 sm:pr-3 mr-1">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-primary font-bold text-sm">
@@ -159,6 +183,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
           </button>
         </div>
       </div>
+
+      <StudentEmailDialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen} />
     </header>
   );
 };

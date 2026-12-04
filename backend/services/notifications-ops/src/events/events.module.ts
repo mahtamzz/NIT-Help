@@ -30,6 +30,6 @@ import { ProjectionSyncService } from './projection-sync.service';
     ]),
   ],
   providers: [OpsEventsConsumer, ProjectionSyncService],
-  exports: [ProjectionSyncService],
+  exports: [ProjectionSyncService, ClientsModule],
 })
 export class EventsModule {}

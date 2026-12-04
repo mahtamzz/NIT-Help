@@ -45,6 +45,7 @@ async function main() {
     {
       userId: SEED_IDS.USERS.IT_MANAGER,
       fullName: 'دکتر رضا حسینی (مدیر فناوری اطلاعات)',
+      nationalId: '0010000002',
       email: 'it.manager@nit.ac.ir',
       role: UserRole.MANAGER,
       departmentId: SEED_IDS.DEPARTMENTS.IT,
@@ -54,6 +55,7 @@ async function main() {
     {
       userId: SEED_IDS.USERS.EDU_MANAGER,
       fullName: 'دکتر مریم صادقی (مدیر امور آموزشی)',
+      nationalId: '0010000003',
       email: 'edu.manager@nit.ac.ir',
       role: UserRole.MANAGER,
       departmentId: SEED_IDS.DEPARTMENTS.EDU,
@@ -63,6 +65,7 @@ async function main() {
     {
       userId: SEED_IDS.USERS.FAC_MANAGER,
       fullName: 'مهندس علی کاظمی (مدیر تأسیسات)',
+      nationalId: '0010000004',
       email: 'facilities.manager@nit.ac.ir',
       role: UserRole.MANAGER,
       departmentId: SEED_IDS.DEPARTMENTS.FAC,
@@ -72,6 +75,7 @@ async function main() {
     {
       userId: SEED_IDS.USERS.IT_SPECIALIST,
       fullName: 'مهندس امیر قاسمی (کارشناس شبکه و سامانه‌ها)',
+      nationalId: '0010000005',
       email: 'it.specialist@nit.ac.ir',
       role: UserRole.SPECIALIST,
       departmentId: SEED_IDS.DEPARTMENTS.IT,
@@ -81,6 +85,7 @@ async function main() {
     {
       userId: SEED_IDS.USERS.EDU_SPECIALIST,
       fullName: 'سرکار خانم ناصری (کارشناس فارغ‌التحصیلان)',
+      nationalId: '0010000006',
       email: 'edu.specialist@nit.ac.ir',
       role: UserRole.SPECIALIST,
       departmentId: SEED_IDS.DEPARTMENTS.EDU,
@@ -90,10 +95,31 @@ async function main() {
     {
       userId: SEED_IDS.USERS.FAC_SPECIALIST,
       fullName: 'آقای احمد مرادی (کارشناس تأسیسات و نگهداری)',
+      nationalId: '0010000007',
       email: 'fac.specialist@nit.ac.ir',
       role: UserRole.SPECIALIST,
       departmentId: SEED_IDS.DEPARTMENTS.FAC,
       departmentName: 'اداره پشتیبانی، فنی و تأسیسات',
+      isActive: true,
+    },
+    {
+      userId: SEED_IDS.USERS.STUDENT,
+      fullName: 'علی اکبری (دانشجوی مهندسی کامپیوتر)',
+      nationalId: '0010000008',
+      email: null,
+      role: UserRole.STUDENT,
+      departmentId: null,
+      departmentName: null,
+      isActive: true,
+    },
+    {
+      userId: SEED_IDS.USERS.FACULTY,
+      fullName: 'دکتر بهنام مرادی (عضو هیئت علمی دانشکده برق)',
+      nationalId: '0010000009',
+      email: 'faculty@nit.ac.ir',
+      role: UserRole.FACULTY,
+      departmentId: null,
+      departmentName: null,
       isActive: true,
     },
   ];

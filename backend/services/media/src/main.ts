@@ -7,7 +7,7 @@ async function bootstrap() {
     serviceName: 'Media Service',
     serviceSlug: 'media',
     swaggerTitle: 'NIT-Help Media Service API',
-    swaggerDescription: 'سرویس بارگذاری، ذخیره‌سازی و دانلود امن فایل‌های پیوست تیکت‌ها',
+    swaggerDescription: 'Media Service (File Upload, Storage, and Secure Download for Ticket Attachments)',
     httpPort: Number(process.env.MEDIA_PORT || process.env.PORT || 4003),
     tcpPort: Number(process.env.MEDIA_TCP_PORT || 4103),
   });

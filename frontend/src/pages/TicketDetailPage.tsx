@@ -565,7 +565,7 @@ export const TicketDetailPage: React.FC = () => {
               <div className="pt-2 border-t border-border">
                 <span className="text-muted-foreground">درخواست‌کننده:</span>
                 <p className="font-semibold text-foreground mt-0.5">{ticket.requesterName}</p>
-                <p className="text-[11px] text-muted-foreground">{ticket.requesterEmail}</p>
+                <p className="text-[11px] text-muted-foreground">{ticket.requesterEmail || 'ایمیل ثبت نشده'}</p>
               </div>
             </CardContent>
           </Card>

@@ -111,8 +111,9 @@ export interface TicketAttachmentRecord {
 
 export interface TicketActorContext {
   id: string;
-  email: string;
-  username: string;
+  nationalId?: string;
+  email: string | null;
+  username?: string | null;
   fullName: string;
   role: UserRole;
   departmentId: string | null;
@@ -122,8 +123,9 @@ export interface TicketActorContext {
 export interface DirectoryUserRecord {
   id: string;
   fullName: string;
-  email: string;
-  username: string;
+  nationalId?: string | null;
+  email: string | null;
+  username?: string | null;
   role: UserRole;
   departmentId: string | null;
   isActive: boolean;

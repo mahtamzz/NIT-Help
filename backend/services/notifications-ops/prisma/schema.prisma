@@ -110,7 +110,8 @@ model DepartmentAnalytics {
 model UserAnalytics {
   userId         String   @id
   fullName       String
-  email          String
+  nationalId     String?
+  email          String?
   role           UserRole
   departmentId   String?
   departmentName String?

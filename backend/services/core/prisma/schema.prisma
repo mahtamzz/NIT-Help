@@ -42,8 +42,9 @@ enum ObjectionStatus {
 model UserReplica {
   id           String   @id
   fullName     String
-  email        String
-  username     String
+  nationalId   String?
+  email        String?
+  username     String?
   role         UserRole
   departmentId String?
   isActive     Boolean  @default(true)

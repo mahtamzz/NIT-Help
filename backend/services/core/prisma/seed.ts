@@ -14,6 +14,7 @@ async function main() {
   const userReplicas = [
     {
       id: SEED_IDS.USERS.ADMIN,
+      nationalId: '0010000001',
       email: 'admin@nit.ac.ir',
       username: 'admin',
       fullName: 'مهندس محمد علوی (مدیر ارشد سامانه)',
@@ -22,6 +23,7 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.IT_MANAGER,
+      nationalId: '0010000002',
       email: 'it.manager@nit.ac.ir',
       username: 'it_manager',
       fullName: 'دکتر رضا حسینی (مدیر فناوری اطلاعات)',
@@ -30,6 +32,7 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.EDU_MANAGER,
+      nationalId: '0010000003',
       email: 'edu.manager@nit.ac.ir',
       username: 'edu_manager',
       fullName: 'دکتر مریم صادقی (مدیر امور آموزشی)',
@@ -38,6 +41,7 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.FAC_MANAGER,
+      nationalId: '0010000004',
       email: 'facilities.manager@nit.ac.ir',
       username: 'fac_manager',
       fullName: 'مهندس علی کاظمی (مدیر تأسیسات)',
@@ -46,6 +50,7 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.IT_SPECIALIST,
+      nationalId: '0010000005',
       email: 'it.specialist@nit.ac.ir',
       username: 'it_spec',
       fullName: 'مهندس امیر قاسمی (کارشناس شبکه و سامانه‌ها)',
@@ -54,6 +59,7 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.EDU_SPECIALIST,
+      nationalId: '0010000006',
       email: 'edu.specialist@nit.ac.ir',
       username: 'edu_spec',
       fullName: 'سرکار خانم ناصری (کارشناس فارغ‌التحصیلان)',
@@ -62,6 +68,7 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.FAC_SPECIALIST,
+      nationalId: '0010000007',
       email: 'fac.specialist@nit.ac.ir',
       username: 'fac_spec',
       fullName: 'آقای احمد مرادی (کارشناس تأسیسات و نگهداری)',
@@ -70,7 +77,8 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.STUDENT,
-      email: 'student@nit.ac.ir',
+      nationalId: '0010000008',
+      email: null,
       username: 'student',
       fullName: 'علی اکبری (دانشجوی مهندسی کامپیوتر)',
       role: UserRole.STUDENT,
@@ -78,6 +86,7 @@ async function main() {
     },
     {
       id: SEED_IDS.USERS.FACULTY,
+      nationalId: '0010000009',
       email: 'faculty@nit.ac.ir',
       username: 'faculty',
       fullName: 'دکتر بهنام مرادی (عضو هیئت علمی دانشکده برق)',

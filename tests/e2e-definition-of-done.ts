@@ -94,15 +94,21 @@ async function runE2EVerification() {
   }
   console.log('✅ Nginx auth_request properly blocks unauthenticated requests (401).');
 
-  // Step 1: Student logs into the system (IAM Service)
+  // Step 1: Student logs into the system using National ID (IAM Service)
   console.log('Step 1: Student logs into the system...');
   const studentLoginRes = await studentClient.post('/auth/login', {
-    usernameOrEmail: 'student',
+    nationalId: '0010000008',
     password: 'Student@123456',
   });
   studentClient.token = studentLoginRes.accessToken;
   const studentUser = studentLoginRes.user;
   console.log(`✅ Logged in as Student: ${studentUser.fullName} (ID: ${studentUser.id})`);
+  if (!studentUser.email) {
+    const updatedStudent = await studentClient.patch('/users/me/email', {
+      email: 'student.updates@nit.ac.ir',
+    });
+    console.log(`✅ Student added email for ticket updates: ${updatedStudent.email}`);
+  }
 
   // Step 2: Student browses the service catalog (Core Service)
   console.log('Step 2: Student browses the service catalog...');
@@ -140,7 +146,7 @@ async function runE2EVerification() {
   // Step 6 & 7: Specialist logs into the system & sees department queue
   console.log('Step 6-7: Specialist logs into the system and checks department queue...');
   const specLoginRes = await specialistClient.post('/auth/login', {
-    usernameOrEmail: 'it_spec',
+    nationalId: '0010000005',
     password: 'Specialist@123456',
   });
   specialistClient.token = specLoginRes.accessToken;
@@ -236,7 +242,7 @@ async function runE2EVerification() {
   // Step 19: Department Manager sees the ticket in department reports (Notifications & Ops Service)
   console.log('Step 19: Department Manager logs in and views department reports...');
   const managerLoginRes = await managerClient.post('/auth/login', {
-    usernameOrEmail: 'it_manager',
+    nationalId: '0010000002',
     password: 'Manager@123456',
   });
   managerClient.token = managerLoginRes.accessToken;
@@ -248,7 +254,7 @@ async function runE2EVerification() {
   // Step 20: Administrator sees relevant system-wide statistics & audit logs
   console.log('Step 20: Administrator logs in and views system-wide statistics...');
   const adminLoginRes = await adminClient.post('/auth/login', {
-    usernameOrEmail: 'admin',
+    nationalId: '0010000001',
     password: 'Admin@123456',
   });
   adminClient.token = adminLoginRes.accessToken;

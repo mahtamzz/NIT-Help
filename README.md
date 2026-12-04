@@ -49,13 +49,15 @@ npm run dev:web
 
 ## Default Seed Accounts
 
-| Role | Username(s) | Password |
+All accounts are pre-registered and sign in using their **National ID** (`nationalId`) and password:
+
+| Role | National ID(s) | Password |
 | :--- | :--- | :--- |
-| Admin | `admin` | `Admin@123456` |
-| Manager | `it_manager`, `edu_manager`, `fac_manager` | `Manager@123456` |
-| Specialist | `it_spec`, `edu_spec`, `fac_spec` | `Specialist@123456` |
-| Student | `student` | `Student@123456` |
-| Faculty | `faculty` | `Faculty@123456` |
+| Admin | `0010000001` | `Admin@123456` |
+| Manager (IT / EDU / FAC) | `0010000002`, `0010000003`, `0010000004` | `Manager@123456` |
+| Specialist (IT / EDU / FAC) | `0010000005`, `0010000006`, `0010000007` | `Specialist@123456` |
+| Student (no initial email) | `0010000008` | `Student@123456` |
+| Faculty | `0010000009` | `Faculty@123456` |
 
 ## Testing
 

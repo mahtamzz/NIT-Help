@@ -38,6 +38,21 @@ export class UsersController {
     return this.usersService.findSpecialists(departmentId);
   }
 
+  @Patch('me/email')
+  @ApiOperation({ summary: 'ثبت یا ویرایش ایمیل کاربر جاری برای دریافت اطلاعیه‌ها' })
+  async updateMyEmail(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() body: { email?: string },
+  ) {
+    return this.usersService.updateOwnEmail(actor.id, body.email || '');
+  }
+
+  @Patch('me/email-prompt')
+  @ApiOperation({ summary: 'ثبت عدم نمایش مجدد یادآور ثبت ایمیل' })
+  async dismissEmailPrompt(@CurrentUser() actor: AuthenticatedUser) {
+    return this.usersService.dismissEmailPrompt(actor.id);
+  }
+
   @Get(':id')
   @Roles(SharedUserRole.ADMIN, SharedUserRole.MANAGER)
   @ApiOperation({ summary: 'مشخصات کاربر' })
@@ -53,8 +68,9 @@ export class UsersController {
     @Body()
     body: {
       fullName: string;
-      email: string;
-      username: string;
+      nationalId: string;
+      email?: string | null;
+      username?: string;
       password: string;
       role: UserRole;
       departmentId?: string | null;
@@ -72,7 +88,8 @@ export class UsersController {
     @Body()
     body: {
       fullName?: string;
-      email?: string;
+      nationalId?: string;
+      email?: string | null;
       role?: UserRole;
       departmentId?: string | null;
       isActive?: boolean;

@@ -36,8 +36,8 @@ export const UsersManagementPage: React.FC = () => {
 
   // Form states
   const [fullName, setFullName] = useState('');
+  const [nationalId, setNationalId] = useState('');
   const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>(UserRole.STUDENT);
   const [departmentId, setDepartmentId] = useState<string>('');
@@ -73,8 +73,8 @@ export const UsersManagementPage: React.FC = () => {
     mutationFn: async () => {
       const res = await api.post('/users', {
         fullName: fullName.trim(),
-        email: email.trim(),
-        username: username.trim(),
+        nationalId: nationalId.trim(),
+        email: email.trim() || null,
         password,
         role,
         departmentId: departmentId || null,
@@ -96,7 +96,8 @@ export const UsersManagementPage: React.FC = () => {
     mutationFn: async () => {
       const res = await api.patch(`/users/${editingUser.id}`, {
         fullName: fullName.trim(),
-        email: email.trim(),
+        nationalId: nationalId.trim(),
+        email: email.trim() || null,
         role,
         departmentId: departmentId || null,
         password: password.trim() ? password.trim() : undefined,
@@ -126,8 +127,8 @@ export const UsersManagementPage: React.FC = () => {
 
   const resetForm = () => {
     setFullName('');
+    setNationalId('');
     setEmail('');
-    setUsername('');
     setPassword('');
     setRole(UserRole.STUDENT);
     setDepartmentId('');
@@ -137,8 +138,8 @@ export const UsersManagementPage: React.FC = () => {
   const openEditModal = (u: any) => {
     setEditingUser(u);
     setFullName(u.fullName);
-    setEmail(u.email);
-    setUsername(u.username);
+    setNationalId(u.nationalId || '');
+    setEmail(u.email || '');
     setPassword('');
     setRole(u.role);
     setDepartmentId(u.departmentId || '');
@@ -182,7 +183,7 @@ export const UsersManagementPage: React.FC = () => {
           <div className="relative">
             <Input
               type="text"
-              placeholder="جستجو در نام، نام کاربری یا ایمیل..."
+              placeholder="جستجو در نام، کد ملی یا ایمیل..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -244,8 +245,8 @@ export const UsersManagementPage: React.FC = () => {
                 <thead className="bg-muted/50 text-muted-foreground border-b border-border">
                   <tr>
                     <th className="py-3 px-4 font-semibold">نام و نام خانوادگی</th>
-                    <th className="py-3 px-4 font-semibold">ایمیل دانشگاهی</th>
-                    <th className="py-3 px-4 font-semibold">نام کاربری</th>
+                    <th className="py-3 px-4 font-semibold">کد ملی</th>
+                    <th className="py-3 px-4 font-semibold">ایمیل</th>
                     <th className="py-3 px-4 font-semibold">نقش سازمانی</th>
                     <th className="py-3 px-4 font-semibold">دپارتمان</th>
                     <th className="py-3 px-4 font-semibold">وضعیت</th>
@@ -258,11 +259,11 @@ export const UsersManagementPage: React.FC = () => {
                       <td className="py-3.5 px-4 font-bold text-foreground">
                         {u.fullName}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-muted-foreground">
-                        {u.email}
-                      </td>
                       <td className="py-3.5 px-4 font-mono text-foreground">
-                        {u.username}
+                        {u.nationalId || '—'}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-muted-foreground">
+                        {u.email || 'ثبت نشده'}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-secondary text-primary border border-primary/20">
@@ -377,15 +378,30 @@ export const UsersManagementPage: React.FC = () => {
               <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold">ایمیل دانشگاهی *</label>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <label className="text-xs font-bold">کد ملی (۱۰ رقم) *</label>
+              <Input
+                dir="ltr"
+                inputMode="numeric"
+                maxLength={10}
+                value={nationalId}
+                onChange={(e) => setNationalId(e.target.value)}
+                required
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold">نام کاربری *</label>
-              <Input value={username} onChange={(e) => setUsername(e.target.value)} required />
+              <label className="text-xs font-bold">
+                {role === UserRole.STUDENT ? 'ایمیل (اختیاری برای دانشجو)' : 'ایمیل دانشگاهی *'}
+              </label>
+              <Input
+                type="email"
+                dir="ltr"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required={role !== UserRole.STUDENT}
+              />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-bold">رمز عبور اولیه *</label>
@@ -460,14 +476,28 @@ export const UsersManagementPage: React.FC = () => {
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold">نام و نام خانوادگی</label>
-            <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">نام و نام خانوادگی</label>
+              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">کد ملی (۱۰ رقم)</label>
+              <Input
+                dir="ltr"
+                inputMode="numeric"
+                maxLength={10}
+                value={nationalId}
+                onChange={(e) => setNationalId(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold">ایمیل دانشگاهی</label>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label className="text-xs font-bold">
+              {role === UserRole.STUDENT ? 'ایمیل (اختیاری برای دانشجو)' : 'ایمیل دانشگاهی'}
+            </label>
+            <Input type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

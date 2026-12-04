@@ -7,7 +7,7 @@ async function bootstrap() {
     serviceName: 'Notifications & Ops Service',
     serviceSlug: 'ops',
     swaggerTitle: 'NIT-Help Notifications & Ops Service API',
-    swaggerDescription: 'سرویس رویدادمحور اعلان‌ها، ثبت لاگ‌های حسابرسی و گزارش‌های تحلیلی',
+    swaggerDescription: 'Notifications & Ops Service (Event-Driven Notifications, Audit Logging, and Analytics)',
     httpPort: Number(process.env.OPS_PORT || process.env.PORT || 4004),
     tcpPort: Number(process.env.OPS_TCP_PORT || 4104),
   });

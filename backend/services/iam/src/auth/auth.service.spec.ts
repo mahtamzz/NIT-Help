@@ -55,18 +55,41 @@ describe('AuthService (IAM Microservice)', () => {
 
   it('rejects inactive accounts during validateUser', async () => {
     const hash = await bcrypt.hash('Secret@123', 4);
-    mockPrisma.user.findFirst.mockResolvedValue({
+    mockPrisma.user.findUnique.mockResolvedValue({
       id: 'u-1',
-      email: 'student@nit.ac.ir',
+      nationalId: '0010000008',
+      email: null,
       username: 'student',
       passwordHash: hash,
       isActive: false,
       role: UserRole.STUDENT,
     });
 
-    await expect(service.validateUser('student', 'Secret@123')).rejects.toThrow(
+    await expect(service.validateUser('0010000008', 'Secret@123')).rejects.toThrow(
       UnauthorizedException,
     );
+  });
+
+  it('normalizes Persian digits and authenticates student with null email via nationalId', async () => {
+    const hash = await bcrypt.hash('Student@123456', 4);
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'u-1',
+      nationalId: '0010000008',
+      email: null,
+      username: 'student',
+      fullName: 'علی اکبری',
+      passwordHash: hash,
+      isActive: true,
+      role: UserRole.STUDENT,
+      emailPromptDismissed: false,
+    });
+
+    const user = await service.validateUser('۰۰۱۰۰۰۰۰۰۸', 'Student@123456');
+    expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+      where: { nationalId: '0010000008' },
+    });
+    expect(user.id).toBe('u-1');
+    expect(user.email).toBeNull();
   });
 
   it('issues tokens, stores rotated refresh token hash, and publishes auth.logged_in event', async () => {
@@ -85,16 +108,20 @@ describe('AuthService (IAM Microservice)', () => {
 
     const user = {
       id: 'u-1',
-      email: 'student@nit.ac.ir',
+      nationalId: '0010000008',
+      email: null,
       username: 'student',
       fullName: 'علی اکبری',
       role: UserRole.STUDENT,
       departmentId: 'dept-1',
+      emailPromptDismissed: false,
     };
 
     const result = await service.login(user, mockRes);
 
     expect(result.accessToken).toBe('access-token-123');
+    expect(result.user.nationalId).toBe('0010000008');
+    expect(result.user.email).toBeNull();
     expect(result.user.departmentName).toBe('IT');
     expect(mockPrisma.refreshToken.create).toHaveBeenCalledTimes(1);
     expect(mockRes.cookie).toHaveBeenCalledWith(
@@ -104,7 +131,7 @@ describe('AuthService (IAM Microservice)', () => {
     );
     expect(mockEventBus.publish).toHaveBeenCalledWith(
       EVENT_PATTERNS.AUTH_LOGGED_IN,
-      expect.objectContaining({ userId: 'u-1' }),
+      expect.objectContaining({ userId: 'u-1', nationalId: '0010000008' }),
     );
   });
 
@@ -126,11 +153,13 @@ describe('AuthService (IAM Microservice)', () => {
     mockJwtService.verify.mockReturnValue({ sub: 'u-1' });
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'u-1',
-      email: 'student@nit.ac.ir',
+      nationalId: '0010000008',
+      email: null,
       username: 'student',
       fullName: 'علی اکبری',
       role: UserRole.STUDENT,
       departmentId: null,
+      emailPromptDismissed: false,
       isActive: true,
     });
 

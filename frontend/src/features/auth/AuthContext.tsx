@@ -4,8 +4,10 @@ import { api, setAuthToken } from '@/lib/api';
 
 export interface AuthUser {
   id: string;
-  email: string;
-  username: string;
+  nationalId: string;
+  email: string | null;
+  username?: string | null;
+  emailPromptDismissed?: boolean;
   fullName: string;
   role: UserRole;
   departmentId?: string | null;
@@ -16,8 +18,9 @@ interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (usernameOrEmail: string, pass: string) => Promise<void>;
+  login: (nationalId: string, pass: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateUser: (patch: Partial<AuthUser>) => void;
   hasRole: (...roles: UserRole[]) => boolean;
 }
 
@@ -45,18 +48,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     restoreSession();
   }, []);
 
-  const login = async (usernameOrEmail: string, pass: string) => {
-    const { data } = await api.post('/auth/login', { usernameOrEmail, password: pass });
+  const login = async (nationalId: string, pass: string) => {
+    const { data } = await api.post('/auth/login', { nationalId, password: pass });
     setAuthToken(data.accessToken);
     setUser(data.user);
   };
 
+  const updateUser = (patch: Partial<AuthUser>) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
+
   const logout = async () => {
+    const currentUserId = user?.id;
     try {
       await api.post('/auth/logout');
     } catch {
       // Ignore error on logout
     } finally {
+      if (currentUserId) {
+        sessionStorage.removeItem(`nit_email_prompt_snoozed_${currentUserId}`);
+      }
       setAuthToken(null);
       setUser(null);
     }
@@ -75,6 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         logout,
+        updateUser,
         hasRole,
       }}
     >

@@ -265,7 +265,8 @@ export class OpsEventsConsumer implements OnModuleInit {
             where: { userId: p.id },
             update: {
               fullName: p.fullName,
-              email: p.email,
+              nationalId: p.nationalId ?? null,
+              email: p.email ?? null,
               role: p.role as UserRole,
               departmentId: p.departmentId ?? null,
               departmentName: p.departmentName ?? null,
@@ -274,7 +275,8 @@ export class OpsEventsConsumer implements OnModuleInit {
             create: {
               userId: p.id,
               fullName: p.fullName,
-              email: p.email,
+              nationalId: p.nationalId ?? null,
+              email: p.email ?? null,
               role: p.role as UserRole,
               departmentId: p.departmentId ?? null,
               departmentName: p.departmentName ?? null,

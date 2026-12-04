@@ -26,13 +26,13 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'ورود به سامانه با نام کاربری یا ایمیل' })
+  @ApiOperation({ summary: 'ورود به سامانه با کد ملی و رمز عبور' })
   async login(
-    @Body() body: { usernameOrEmail?: string; password?: string },
+    @Body() body: { nationalId?: string; password?: string },
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = await this.authService.validateUser(
-      body.usernameOrEmail || '',
+      body.nationalId || '',
       body.password || '',
     );
     return this.authService.login(user, res);

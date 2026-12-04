@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -32,12 +33,27 @@ export class UsersService {
     return new Map(depts.map((d) => [d.id, d.name]));
   }
 
+  private normalizeNationalId(raw: string): string {
+    const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+    return (raw || '')
+      .trim()
+      .replace(/[۰-۹]/g, (d) => String(persianDigits.indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)));
+  }
+
+  private isValidEmail(email: string): boolean {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
   private formatUser(user: any, deptMap: Map<string, string>) {
     return {
       id: user.id,
       fullName: user.fullName,
-      email: user.email,
-      username: user.username,
+      nationalId: user.nationalId,
+      email: user.email ?? null,
+      username: user.username ?? null,
+      emailPromptDismissed: user.emailPromptDismissed ?? false,
       role: user.role as SharedUserRole,
       isActive: user.isActive,
       departmentId: user.departmentId ?? null,
@@ -63,6 +79,7 @@ export class UsersService {
       const q = params.search.trim();
       where.OR = [
         { fullName: { contains: q, mode: 'insensitive' } },
+        { nationalId: { contains: this.normalizeNationalId(q), mode: 'insensitive' } },
         { email: { contains: q, mode: 'insensitive' } },
         { username: { contains: q, mode: 'insensitive' } },
       ];
@@ -147,25 +164,48 @@ export class UsersService {
   async create(
     data: {
       fullName: string;
-      email: string;
-      username: string;
+      nationalId: string;
+      email?: string | null;
+      username?: string;
       password: string;
       role: UserRole;
       departmentId?: string | null;
     },
     actor?: AuthenticatedUser,
   ) {
+    const normalizedNationalId = this.normalizeNationalId(data.nationalId);
+    if (!/^\d{10}$/.test(normalizedNationalId)) {
+      throw new BadRequestException('کد ملی باید ۱۰ رقم باشد');
+    }
+
+    const normalizedEmail = data.email?.trim()
+      ? data.email.trim().toLowerCase()
+      : null;
+
+    if (data.role !== UserRole.STUDENT && !normalizedEmail) {
+      throw new BadRequestException('ایمیل برای نقش‌های غیردانشجو الزامی است');
+    }
+
+    if (normalizedEmail && !this.isValidEmail(normalizedEmail)) {
+      throw new BadRequestException('ایمیل وارد شده معتبر نیست');
+    }
+
+    const normalizedUsername = data.username?.trim() || null;
+
+    const orClauses: any[] = [{ nationalId: normalizedNationalId }];
+    if (normalizedEmail) {
+      orClauses.push({ email: normalizedEmail });
+    }
+    if (normalizedUsername) {
+      orClauses.push({ username: normalizedUsername });
+    }
+
     const existing = await this.prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: data.email.toLowerCase().trim() },
-          { username: data.username.trim() },
-        ],
-      },
+      where: { OR: orClauses },
     });
 
     if (existing) {
-      throw new ConflictException('ایمیل یا نام کاربری تکراری است');
+      throw new ConflictException('کد ملی، ایمیل یا نام کاربری تکراری است');
     }
 
     const passwordHash = await bcrypt.hash(data.password, 10);
@@ -173,8 +213,9 @@ export class UsersService {
     const user = await this.prisma.user.create({
       data: {
         fullName: data.fullName.trim(),
-        email: data.email.toLowerCase().trim(),
-        username: data.username.trim(),
+        nationalId: normalizedNationalId,
+        email: normalizedEmail,
+        username: normalizedUsername,
         passwordHash,
         role: data.role,
         departmentId: data.departmentId || null,
@@ -198,7 +239,8 @@ export class UsersService {
     id: string,
     data: {
       fullName?: string;
-      email?: string;
+      nationalId?: string;
+      email?: string | null;
       role?: UserRole;
       departmentId?: string | null;
       isActive?: boolean;
@@ -206,11 +248,49 @@ export class UsersService {
     },
     actor?: AuthenticatedUser,
   ) {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
+    const targetRole = data.role ?? existing.role;
 
     const updateData: any = {};
     if (data.fullName) updateData.fullName = data.fullName.trim();
-    if (data.email) updateData.email = data.email.toLowerCase().trim();
+
+    if (data.nationalId !== undefined) {
+      const normalizedNationalId = this.normalizeNationalId(data.nationalId);
+      if (!/^\d{10}$/.test(normalizedNationalId)) {
+        throw new BadRequestException('کد ملی باید ۱۰ رقم باشد');
+      }
+      const dupNational = await this.prisma.user.findFirst({
+        where: { nationalId: normalizedNationalId, id: { not: id } },
+      });
+      if (dupNational) {
+        throw new ConflictException('این کد ملی قبلاً ثبت شده است');
+      }
+      updateData.nationalId = normalizedNationalId;
+    }
+
+    if (data.email !== undefined) {
+      const normalizedEmail = data.email?.trim()
+        ? data.email.trim().toLowerCase()
+        : null;
+      if (targetRole !== UserRole.STUDENT && !normalizedEmail) {
+        throw new BadRequestException('ایمیل برای نقش‌های غیردانشجو الزامی است');
+      }
+      if (normalizedEmail) {
+        if (!this.isValidEmail(normalizedEmail)) {
+          throw new BadRequestException('ایمیل وارد شده معتبر نیست');
+        }
+        const dupEmail = await this.prisma.user.findFirst({
+          where: { email: normalizedEmail, id: { not: id } },
+        });
+        if (dupEmail) {
+          throw new ConflictException('این ایمیل قبلاً ثبت شده است');
+        }
+      }
+      updateData.email = normalizedEmail;
+    } else if (data.role !== undefined && data.role !== UserRole.STUDENT && !existing.email) {
+      throw new BadRequestException('ایمیل برای نقش‌های غیردانشجو الزامی است');
+    }
+
     if (data.role) updateData.role = data.role;
     if (data.departmentId !== undefined) updateData.departmentId = data.departmentId;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
@@ -233,6 +313,58 @@ export class UsersService {
     });
 
     return formatted;
+  }
+
+  async updateOwnEmail(userId: string, rawEmail: string) {
+    const normalizedEmail = (rawEmail || '').trim().toLowerCase();
+    if (!normalizedEmail || !this.isValidEmail(normalizedEmail)) {
+      throw new BadRequestException('ایمیل وارد شده معتبر نیست');
+    }
+
+    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) {
+      throw new NotFoundException('کاربر مورد نظر یافت نشد');
+    }
+
+    const duplicate = await this.prisma.user.findFirst({
+      where: {
+        email: normalizedEmail,
+        id: { not: userId },
+      },
+    });
+    if (duplicate) {
+      throw new ConflictException('این ایمیل قبلاً توسط کاربر دیگری ثبت شده است');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { email: normalizedEmail },
+    });
+
+    const deptMap = await this.getDepartmentNameMap([updated.departmentId]);
+    const formatted = this.formatUser(updated, deptMap);
+
+    await this.eventBus.publish(EVENT_PATTERNS.USER_UPDATED, {
+      ...formatted,
+      actorId: updated.id,
+      actor: formatted,
+    });
+
+    return formatted;
+  }
+
+  async dismissEmailPrompt(userId: string) {
+    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) {
+      throw new NotFoundException('کاربر مورد نظر یافت نشد');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { emailPromptDismissed: true },
+    });
+
+    return { emailPromptDismissed: updated.emailPromptDismissed };
   }
 
   async toggleStatus(id: string, actor?: AuthenticatedUser) {

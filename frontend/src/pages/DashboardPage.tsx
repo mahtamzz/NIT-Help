@@ -22,6 +22,7 @@ import {
   LoadingSpinner,
   EmptyState,
 } from '@/components/ui/empty-state';
+import { StudentEmailReminderPopup } from '@/components/StudentEmailReminderPopup';
 
 import {
   Activity,
@@ -1830,6 +1831,8 @@ export const DashboardPage: React.FC = () => {
         </div>
 
       </footer>
+
+      <StudentEmailReminderPopup />
 
     </div>
   );

@@ -34,8 +34,9 @@ export class CoreEventsConsumer implements OnModuleInit {
             where: { id: u.id },
             update: {
               fullName: u.fullName,
-              email: u.email,
-              username: u.username,
+              nationalId: u.nationalId ?? null,
+              email: u.email ?? null,
+              username: u.username ?? null,
               role: u.role as UserRole,
               departmentId: u.departmentId ?? null,
               isActive: u.isActive ?? true,
@@ -43,14 +44,15 @@ export class CoreEventsConsumer implements OnModuleInit {
             create: {
               id: u.id,
               fullName: u.fullName,
-              email: u.email,
-              username: u.username,
+              nationalId: u.nationalId ?? null,
+              email: u.email ?? null,
+              username: u.username ?? null,
               role: u.role as UserRole,
               departmentId: u.departmentId ?? null,
               isActive: u.isActive ?? true,
             },
           });
-          this.logger.debug(`Synced user replica ${u.id} (${u.username})`);
+          this.logger.debug(`Synced user replica ${u.id} (${u.nationalId || u.username})`);
         }
       },
     );

@@ -7,7 +7,7 @@ async function bootstrap() {
     serviceName: 'IAM Service',
     serviceSlug: 'iam',
     swaggerTitle: 'NIT-Help IAM Service API',
-    swaggerDescription: 'سرویس احراز هویت، صدور/بررسی توکن JWT و مدیریت کاربران',
+    swaggerDescription: 'Authentication Service (User Management, JWT Issuance/Validation, Role-Based Access Control)',
     httpPort: Number(process.env.IAM_PORT || process.env.PORT || 4001),
     tcpPort: Number(process.env.IAM_TCP_PORT || 4101),
   });

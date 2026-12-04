@@ -113,7 +113,8 @@ export class ProjectionSyncService implements OnModuleInit {
         where: { userId: u.id },
         update: {
           fullName: u.fullName,
-          email: u.email,
+          nationalId: u.nationalId ?? null,
+          email: u.email ?? null,
           role: u.role as UserRole,
           departmentId: u.departmentId ?? null,
           departmentName: u.departmentName ?? null,
@@ -122,7 +123,8 @@ export class ProjectionSyncService implements OnModuleInit {
         create: {
           userId: u.id,
           fullName: u.fullName,
-          email: u.email,
+          nationalId: u.nationalId ?? null,
+          email: u.email ?? null,
           role: u.role as UserRole,
           departmentId: u.departmentId ?? null,
           departmentName: u.departmentName ?? null,

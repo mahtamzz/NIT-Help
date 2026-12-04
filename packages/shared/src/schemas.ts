@@ -2,11 +2,20 @@ import { z } from 'zod';
 import { UserRole, TicketStatus, TicketPriority, ObjectionStatus } from './enums';
 
 export const LoginSchema = z.object({
-  usernameOrEmail: z.string().min(1, 'نام کاربری یا ایمیل الزامی است'),
+  nationalId: z
+    .string()
+    .trim()
+    .min(1, 'کد ملی الزامی است'),
   password: z.string().min(6, 'رمز عبور باید حداقل ۶ نویسه باشد'),
 });
 
 export type LoginDto = z.infer<typeof LoginSchema>;
+
+export const UpdateMyEmailSchema = z.object({
+  email: z.string().trim().email('ایمیل وارد شده معتبر نیست'),
+});
+
+export type UpdateMyEmailDto = z.infer<typeof UpdateMyEmailSchema>;
 
 export const CreateTicketSchema = z.object({
   serviceId: z.string().uuid('شناسه خدمت معتبر نیست'),
@@ -59,20 +68,51 @@ export const ReviewObjectionSchema = z.object({
 
 export type ReviewObjectionDto = z.infer<typeof ReviewObjectionSchema>;
 
-export const CreateUserSchema = z.object({
-  fullName: z.string().min(2, 'نام کامل الزامی است'),
-  email: z.string().email('ایمیل وارد شده معتبر نیست'),
-  username: z.string().min(3, 'نام کاربری باید حداقل ۳ نویسه باشد'),
-  password: z.string().min(6, 'رمز عبور باید حداقل ۶ نویسه باشد'),
-  role: z.nativeEnum(UserRole),
-  departmentId: z.string().uuid().optional().nullable(),
-});
+export const CreateUserSchema = z
+  .object({
+    fullName: z.string().min(2, 'نام کامل الزامی است'),
+    nationalId: z
+      .string()
+      .trim()
+      .regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم باشد'),
+    email: z
+      .string()
+      .trim()
+      .email('ایمیل وارد شده معتبر نیست')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    username: z.string().min(3, 'نام کاربری باید حداقل ۳ نویسه باشد').optional(),
+    password: z.string().min(6, 'رمز عبور باید حداقل ۶ نویسه باشد'),
+    role: z.nativeEnum(UserRole),
+    departmentId: z.string().uuid().optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role !== UserRole.STUDENT && !data.email) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'ایمیل برای این نقش الزامی است',
+        path: ['email'],
+      });
+    }
+  });
 
 export type CreateUserDto = z.infer<typeof CreateUserSchema>;
 
 export const UpdateUserSchema = z.object({
   fullName: z.string().min(2).optional(),
-  email: z.string().email().optional(),
+  nationalId: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم باشد')
+    .optional(),
+  email: z
+    .string()
+    .trim()
+    .email('ایمیل وارد شده معتبر نیست')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
   role: z.nativeEnum(UserRole).optional(),
   departmentId: z.string().uuid().optional().nullable(),
   isActive: z.boolean().optional(),

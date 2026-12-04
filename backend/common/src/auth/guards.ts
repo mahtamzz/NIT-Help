@@ -57,12 +57,14 @@ export class GatewayAuthGuard implements CanActivate {
 
         const user: AuthenticatedUser = {
           id: payload.sub,
-          email: payload.email,
-          username: payload.username,
-          fullName: payload.fullName || payload.username,
+          nationalId: payload.nationalId,
+          email: payload.email ?? null,
+          username: payload.username ?? null,
+          fullName: payload.fullName || payload.nationalId || payload.username,
           role: payload.role as UserRole,
           departmentId: payload.departmentId ?? null,
           departmentName: payload.departmentName ?? null,
+          emailPromptDismissed: payload.emailPromptDismissed ?? false,
         };
         if (user.id && user.role) {
           request.user = user;

@@ -132,7 +132,7 @@ export const LoginPage = () => {
   const location = useLocation();
   const reduceMotion = useReducedMotion();
 
-  const [usernameOrEmail, setUsernameOrEmail] = useState('');
+  const [nationalId, setNationalId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -164,7 +164,7 @@ export const LoginPage = () => {
     setIsLoading(true);
 
     try {
-      await login(usernameOrEmail.trim(), password);
+      await login(nationalId.trim(), password);
       navigate(from, { replace: true });
     } catch (err: unknown) {
       const apiError = err as {
@@ -177,7 +177,7 @@ export const LoginPage = () => {
 
       setErrorMessage(
         apiError?.response?.data?.message ||
-          'نام کاربری یا رمز عبور اشتباه است، یا حساب کاربری غیرفعال می‌باشد.',
+          'کد ملی یا رمز عبور اشتباه است، یا حساب کاربری غیرفعال می‌باشد.',
       );
     } finally {
       setIsLoading(false);
@@ -387,7 +387,7 @@ export const LoginPage = () => {
                   textAlign: 'center',
                 }}
               >
-                با حساب دانشگاهی خود وارد سامانه شوید.
+                با کد ملی و رمز عبور خود وارد سامانه شوید.
               </Typography>
             </Box>
 
@@ -423,14 +423,14 @@ export const LoginPage = () => {
                 direction: 'rtl',
               }}
             >
-              {/* Username field */}
+              {/* National ID field */}
               <Box>
                 <Box
                   component="label"
-                  htmlFor="nit-username"
+                  htmlFor="nit-national-id"
                   sx={labelSx}
                 >
-                  نام کاربری یا ایمیل دانشگاهی
+                  کد ملی
                 </Box>
 
                 <Box
@@ -440,22 +440,24 @@ export const LoginPage = () => {
                   }}
                 >
                   <TextField
-                    id="nit-username"
-                    name="usernameOrEmail"
+                    id="nit-national-id"
+                    name="nationalId"
                     type="text"
                     variant="outlined"
-                    placeholder="نام کاربری یا ایمیل خود را وارد کنید"
+                    placeholder="کد ملی ۱۰ رقمی خود را وارد کنید"
                     autoComplete="username"
                     fullWidth
                     required
-                    value={usernameOrEmail}
+                    value={nationalId}
                     onChange={(e) =>
-                      setUsernameOrEmail(e.target.value)
+                      setNationalId(e.target.value)
                     }
                     sx={inputSx('username')}
                     slotProps={{
                       htmlInput: {
                         dir: 'ltr',
+                        inputMode: 'numeric',
+                        maxLength: 10,
                       },
                     }}
                   />

@@ -3,8 +3,10 @@ import { UserRole, TicketStatus, TicketPriority, ObjectionStatus, NotificationTy
 export interface UserSummary {
   id: string;
   fullName: string;
-  email: string;
-  username: string;
+  nationalId: string;
+  email: string | null;
+  username?: string | null;
+  emailPromptDismissed?: boolean;
   role: UserRole;
   isActive: boolean;
   departmentId?: string | null;
@@ -113,7 +115,7 @@ export interface TicketSummary {
   priority: TicketPriority;
   requesterId: string;
   requesterName: string;
-  requesterEmail: string;
+  requesterEmail: string | null;
   serviceId: string;
   serviceName: string;
   departmentId: string;

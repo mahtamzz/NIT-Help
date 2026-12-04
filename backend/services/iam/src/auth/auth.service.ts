@@ -70,19 +70,27 @@ export class AuthService {
     return null;
   }
 
-  async validateUser(usernameOrEmail: string, pass: string) {
-    const normalized = usernameOrEmail.trim();
-    const user = await this.prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: normalized.toLowerCase() },
-          { username: normalized },
-        ],
-      },
+  private normalizeNationalId(raw: string): string {
+    const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+    return (raw || '')
+      .trim()
+      .replace(/[۰-۹]/g, (d) => String(persianDigits.indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)));
+  }
+
+  async validateUser(nationalId: string, pass: string) {
+    const normalized = this.normalizeNationalId(nationalId);
+    if (!normalized) {
+      throw new UnauthorizedException('کد ملی یا رمز عبور اشتباه است');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { nationalId: normalized },
     });
 
     if (!user) {
-      throw new UnauthorizedException('نام کاربری یا رمز عبور اشتباه است');
+      throw new UnauthorizedException('کد ملی یا رمز عبور اشتباه است');
     }
 
     if (!user.isActive) {
@@ -93,7 +101,7 @@ export class AuthService {
 
     const isMatch = await bcrypt.compare(pass, user.passwordHash);
     if (!isMatch) {
-      throw new UnauthorizedException('نام کاربری یا رمز عبور اشتباه است');
+      throw new UnauthorizedException('کد ملی یا رمز عبور اشتباه است');
     }
 
     return user;
@@ -104,12 +112,14 @@ export class AuthService {
 
     const payload = {
       sub: user.id,
-      email: user.email,
-      username: user.username,
+      nationalId: user.nationalId,
+      email: user.email ?? null,
+      username: user.username ?? null,
       fullName: user.fullName,
       role: user.role,
       departmentId: user.departmentId || null,
       departmentName,
+      emailPromptDismissed: user.emailPromptDismissed ?? false,
     };
 
     const accessToken = this.jwtService.sign(payload, {
@@ -145,7 +155,8 @@ export class AuthService {
 
     await this.eventBus.publish(EVENT_PATTERNS.AUTH_LOGGED_IN, {
       userId: user.id,
-      email: user.email,
+      nationalId: user.nationalId,
+      email: user.email || '',
       fullName: user.fullName,
       role: user.role,
     });
@@ -154,12 +165,14 @@ export class AuthService {
       accessToken,
       user: {
         id: user.id,
-        email: user.email,
-        username: user.username,
+        nationalId: user.nationalId,
+        email: user.email ?? null,
+        username: user.username ?? null,
         fullName: user.fullName,
         role: user.role,
         departmentId: user.departmentId,
         departmentName,
+        emailPromptDismissed: user.emailPromptDismissed ?? false,
       },
     };
   }
@@ -248,12 +261,14 @@ export class AuthService {
 
     return {
       id: user.id,
-      email: user.email,
-      username: user.username,
+      nationalId: user.nationalId,
+      email: user.email ?? null,
+      username: user.username ?? null,
       fullName: user.fullName,
       role: user.role as UserRole,
       departmentId: user.departmentId ?? null,
       departmentName,
+      emailPromptDismissed: user.emailPromptDismissed ?? false,
     };
   }
 
@@ -267,12 +282,14 @@ export class AuthService {
     const departmentName = await this.resolveDepartmentName(user.departmentId);
     return {
       id: user.id,
-      email: user.email,
-      username: user.username,
+      nationalId: user.nationalId,
+      email: user.email ?? null,
+      username: user.username ?? null,
       fullName: user.fullName,
       role: user.role as UserRole,
       departmentId: user.departmentId ?? null,
       departmentName,
+      emailPromptDismissed: user.emailPromptDismissed ?? false,
     };
   }
 }

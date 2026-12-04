@@ -76,7 +76,7 @@ export class ListTicketsUseCase {
         priority: t.priority,
         requesterId: t.requesterId,
         requesterName: requester?.fullName || 'کاربر سامانه',
-        requesterEmail: requester?.email || '',
+        requesterEmail: requester?.email ?? null,
         serviceId: t.serviceId,
         serviceName: t.service.name,
         departmentId: t.departmentId,
