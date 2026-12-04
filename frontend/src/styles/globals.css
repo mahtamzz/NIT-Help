@@ -1,4 +1,11 @@
+
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =====================================================
+   01. THEME CONFIGURATION
+===================================================== */
 
 @theme {
   --color-background: var(--background);
@@ -37,102 +44,1128 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
-  --font-sans: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Vazirmatn', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, sans-serif;
 }
+
+/* =====================================================
+   02. COLOR SYSTEM - LIGHT MODE
+===================================================== */
 
 :root {
-  --background: #ffffff;
-  --foreground: #172033;
+  color-scheme: light;
+
+  --background: #f7f9fc;
+  --foreground: #17263b;
 
   --card: #ffffff;
-  --card-foreground: #172033;
+  --card-foreground: #17263b;
 
   --popover: #ffffff;
-  --popover-foreground: #172033;
+  --popover-foreground: #17263b;
 
-  --primary: #173b63;
+  /* Brand */
+  --primary: #193b5a;
   --primary-foreground: #ffffff;
 
-  --secondary: #edf3f8;
-  --secondary-foreground: #173b63;
+  --secondary: #edf2f7;
+  --secondary-foreground: #193b5a;
 
-  --muted: #f4f6f9;
-  --muted-foreground: #64748b;
+  /* Neutral */
+  --muted: #f1f4f8;
+  --muted-foreground: #718198;
 
-  --accent: #e9f3f5;
-  --accent-foreground: #087e8b;
+  --accent: #e8f2f3;
+  --accent-foreground: #287f82;
 
-  --destructive: #dc4444;
+  /* Feedback */
+  --destructive: #d94b4b;
   --destructive-foreground: #ffffff;
 
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #178b98;
+  --success: #31866c;
+  --warning: #c28c43;
+  --info: #3979b9;
 
-  --success: #16845b;
-  --warning: #d99128;
-  --info: #3478c5;
+  /* Borders */
+  --border: #e3e9f0;
+  --input: #dce4ed;
+  --ring: #39878a;
 
-  --radius: 0.75rem;
+  /* Shape */
+  --radius: 0.85rem;
+
+  /* Dashboard design tokens */
+  --dashboard-shadow:
+    0 2px 8px rgba(25, 59, 90, 0.035),
+    0 12px 30px rgba(25, 59, 90, 0.025);
+
+  --dashboard-shadow-hover:
+    0 8px 24px rgba(25, 59, 90, 0.07),
+    0 20px 45px rgba(25, 59, 90, 0.045);
 }
+
+/* =====================================================
+   03. COLOR SYSTEM - DARK MODE
+===================================================== */
 
 .dark {
-  --background: #0b1120;
-  --foreground: #f1f5f9;
+  color-scheme: dark;
 
-  --card: #131d33;
-  --card-foreground: #f1f5f9;
+  --background: #0c1422;
+  --foreground: #edf3fa;
 
-  --popover: #131d33;
-  --popover-foreground: #f1f5f9;
+  --card: #131f31;
+  --card-foreground: #edf3fa;
 
-  --primary: #38bdf8;
-  --primary-foreground: #0b1120;
+  --popover: #162438;
+  --popover-foreground: #edf3fa;
 
-  --secondary: #1e293b;
-  --secondary-foreground: #e2e8f0;
+  --primary: #76a9d2;
+  --primary-foreground: #0c1b2c;
 
-  --muted: #1a263d;
-  --muted-foreground: #94a3b8;
+  --secondary: #1c2b40;
+  --secondary-foreground: #dce9f5;
 
-  --accent: #143147;
-  --accent-foreground: #38bdf8;
+  --muted: #19273a;
+  --muted-foreground: #9aaabe;
 
-  --destructive: #ef4444;
+  --accent: #18343b;
+  --accent-foreground: #72c4c0;
+
+  --destructive: #ef6464;
   --destructive-foreground: #ffffff;
 
-  --border: #22324f;
-  --input: #22324f;
-  --ring: #38bdf8;
+  --success: #55b995;
+  --warning: #e3ad60;
+  --info: #75a9e3;
 
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --info: #60a5fa;
+  --border: #29394e;
+  --input: #29394e;
+  --ring: #62b4b5;
+
+  --dashboard-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.12);
+
+  --dashboard-shadow-hover:
+    0 12px 32px rgba(0, 0, 0, 0.25);
 }
+
+/* =====================================================
+   04. GLOBAL STYLES
+===================================================== */
 
 * {
   border-color: var(--border);
 }
 
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+
 body {
+  min-height: 100vh;
+  margin: 0;
+
   font-family: var(--font-sans);
   direction: rtl;
   text-align: right;
+
+  background: var(--background);
+  color: var(--foreground);
+
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  transition:
+    background-color 250ms ease,
+    color 250ms ease;
 }
 
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+#root {
+  min-height: 100vh;
 }
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: rgba(57, 135, 138, 0.2);
+  color: var(--foreground);
+}
+
+/* =====================================================
+   05. CUSTOM SCROLLBAR
+===================================================== */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
+  background: #cbd5e1;
+  border-radius: 20px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: padding-box;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #34445a;
+  background-clip: padding-box;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #536780;
+  background-clip: padding-box;
+}
+
+/* =====================================================
+   06. DASHBOARD - GENERAL
+===================================================== */
+
+.dashboard-page {
+  width: 100%;
+  min-width: 0;
+  position: relative;
+}
+
+.dashboard-card {
+  position: relative;
+  overflow: hidden;
+
+  background: var(--card);
+  border: 1px solid var(--border);
+
+  box-shadow: var(--dashboard-shadow);
+
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms ease,
+    border-color 300ms ease;
+}
+
+.dashboard-card:hover {
+  transform: translateY(-3px);
+
+  border-color: color-mix(
+    in srgb,
+    var(--primary) 25%,
+    var(--border)
+  );
+
+  box-shadow: var(--dashboard-shadow-hover);
+}
+
+/* =====================================================
+   07. DASHBOARD - ENTRANCE ANIMATIONS
+===================================================== */
+
+@keyframes dashboardFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes dashboardFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.dashboard-enter {
+  animation:
+    dashboardFadeUp 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dashboard-delay-1 {
+  animation-delay: 100ms;
+}
+
+.dashboard-delay-2 {
+  animation-delay: 190ms;
+}
+
+.dashboard-delay-3 {
+  animation-delay: 280ms;
+}
+
+.dashboard-delay-4 {
+  animation-delay: 370ms;
+}
+
+/* =====================================================
+   08. DASHBOARD - HERO SECTION
+===================================================== */
+
+.dashboard-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      ellipse at 12% 100%,
+      rgba(75, 120, 157, 0.11),
+      transparent 42%
+    ),
+    radial-gradient(
+      ellipse at 88% 0%,
+      rgba(25, 59, 90, 0.10),
+      transparent 42%
+    ),
+    linear-gradient(
+      120deg,
+      #fbfcfe 0%,
+      #f2f6fa 48%,
+      #eaf0f6 100%
+    );
+
+  border: 1px solid rgba(25, 59, 90, 0.10);
+
+  box-shadow:
+    0 3px 8px rgba(25, 59, 90, 0.04),
+    0 12px 32px rgba(25, 59, 90, 0.035);
+}
+
+.dark .dashboard-hero {
+  background:
+    radial-gradient(
+      ellipse at 12% 100%,
+      rgba(56, 189, 248, 0.12),
+      transparent 42%
+    ),
+    radial-gradient(
+      ellipse at 88% 0%,
+      rgba(59, 130, 246, 0.13),
+      transparent 42%
+    ),
+    linear-gradient(
+      120deg,
+      #111e31 0%,
+      #16273e 50%,
+      #1b3049 100%
+    );
+
+  border-color: rgba(148, 180, 215, 0.12);
+}
+
+/* =====================================================
+   09. HERO - BACKGROUND GRID
+===================================================== */
+
+.dashboard-hero__grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+
+  pointer-events: none;
+
+  background-image:
+    linear-gradient(
+      rgba(35, 75, 110, 0.035) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(35, 75, 110, 0.035) 1px,
+      transparent 1px
+    );
+
+  background-size: 34px 34px;
+
+  mask-image: linear-gradient(
+    to bottom,
+    black,
+    transparent 95%
+  );
+}
+
+.dark .dashboard-hero__grid {
+  background-image:
+    linear-gradient(
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px
+    );
+}
+
+/* =====================================================
+   10. HERO - FLOATING LIGHT ORBS
+===================================================== */
+
+.dashboard-hero__orb {
+  position: absolute;
+  z-index: -1;
+
+  pointer-events: none;
+
+  border-radius: 50%;
+  filter: blur(55px);
+
+  will-change: transform;
+}
+
+.dashboard-hero__orb--one {
+  width: 300px;
+  height: 300px;
+
+  top: -160px;
+  left: 10%;
+
+  background: rgba(57, 121, 185, 0.15);
+
+  animation:
+    dashboardOrbOne 15s ease-in-out infinite;
+}
+
+.dashboard-hero__orb--two {
+  width: 250px;
+  height: 250px;
+
+  right: 12%;
+  bottom: -155px;
+
+  background: rgba(57, 135, 138, 0.14);
+
+  animation:
+    dashboardOrbTwo 18s ease-in-out infinite;
+}
+
+@keyframes dashboardOrbOne {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(-38px, 30px, 0) scale(1.15);
+  }
+}
+
+@keyframes dashboardOrbTwo {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(32px, -28px, 0) scale(1.12);
+  }
+}
+
+.dark .dashboard-hero__orb--one {
+  background: rgba(56, 139, 210, 0.16);
+}
+
+.dark .dashboard-hero__orb--two {
+  background: rgba(57, 175, 166, 0.12);
+}
+
+/* =====================================================
+   11. HERO - ANIMATED WAVES
+===================================================== */
+
+.dashboard-hero__wave {
+  position: absolute;
+  z-index: -1;
+
+  pointer-events: none;
+
+  width: 150%;
+  height: 180px;
+
+  left: -25%;
+  bottom: -135px;
+
+  border-radius:
+    48% 52% 0 0 /
+    70% 70% 0 0;
+
+  transform-origin: center;
+
+  will-change: transform;
+}
+
+.dashboard-hero__wave--one {
+  background: linear-gradient(
+    90deg,
+    rgba(49, 95, 125, 0.025),
+    rgba(57, 135, 138, 0.13),
+    rgba(49, 95, 125, 0.025)
+  );
+
+  animation:
+    dashboardWaveOne 17s ease-in-out infinite;
+}
+
+.dashboard-hero__wave--two {
+  bottom: -150px;
+
+  background: linear-gradient(
+    90deg,
+    rgba(25, 59, 90, 0.025),
+    rgba(57, 121, 185, 0.11),
+    rgba(25, 59, 90, 0.025)
+  );
+
+  animation:
+    dashboardWaveTwo 22s ease-in-out infinite;
+}
+
+@keyframes dashboardWaveOne {
+  0%, 100% {
+    transform: translateX(0) rotate(-2deg);
+  }
+
+  50% {
+    transform: translateX(4%) rotate(2deg);
+  }
+}
+
+@keyframes dashboardWaveTwo {
+  0%, 100% {
+    transform: translateX(0) rotate(2deg);
+  }
+
+  50% {
+    transform: translateX(-4%) rotate(-2deg);
+  }
+}
+
+/* =====================================================
+   12. HERO - ACTION BUTTON
+===================================================== */
+
+.dashboard-hero a {
+  text-decoration: none;
+}
+
+.dashboard-hero button {
+  transition:
+    transform 250ms ease,
+    box-shadow 250ms ease,
+    background-color 250ms ease;
+}
+
+.dashboard-hero button:hover {
+  transform: translateY(-2px);
+}
+
+/* =====================================================
+   13. DASHBOARD - METRIC CARDS
+===================================================== */
+
+.dashboard-card .metric-icon {
+  transition:
+    transform 300ms ease,
+    background-color 300ms ease;
+}
+
+.dashboard-card:hover .metric-icon {
+  transform: scale(1.06);
+}
+
+/* =====================================================
+   14. DASHBOARD - CHARTS
+===================================================== */
+
+.recharts-wrapper {
+  font-family: inherit !important;
+}
+
+.recharts-text {
+  font-family: inherit;
+}
+
+.recharts-tooltip-wrapper {
+  direction: rtl;
+}
+
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted-foreground);
+}
+
+.recharts-cartesian-grid line {
+  stroke: var(--border);
+  opacity: 0.8;
+}
+
+.recharts-pie-sector {
+  transition: opacity 250ms ease;
+}
+
+.recharts-pie-sector:hover {
+  opacity: 0.82;
+}
+
+.recharts-default-tooltip {
+  direction: rtl;
+  border-radius: 12px;
+}
+
+/* =====================================================
+   15. DASHBOARD - TABLE
+===================================================== */
+
+.dashboard-page table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.dashboard-page thead {
+  background: var(--muted);
+}
+
+.dashboard-page th {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted-foreground);
+}
+
+.dashboard-page td {
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.dashboard-page tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* =====================================================
+   16. RESPONSIVE DESIGN
+===================================================== */
+
+@media (max-width: 1024px) {
+  .dashboard-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 14px;
+  }
+
+  .dashboard-hero {
+    border-radius: 20px;
+  }
+
+  .dashboard-hero__wave {
+    height: 125px;
+    bottom: -105px;
+  }
+
+  .dashboard-hero__orb--one {
+    width: 200px;
+    height: 200px;
+  }
+
+  .dashboard-hero__orb--two {
+    width: 180px;
+    height: 180px;
+  }
+
+  .dashboard-card:hover {
+    transform: none;
+  }
+
+  .dashboard-enter {
+    animation-duration: 650ms;
+  }
+}
+
+/* =====================================================
+   17. ACCESSIBILITY - REDUCED MOTION
+===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .dashboard-enter,
+  .dashboard-hero__orb,
+  .dashboard-hero__wave {
+    animation: none !important;
+  }
+
+  .dashboard-card:hover {
+    transform: none;
+  }
+}
+
+
+/* =========================================
+   Premium Dashboard Table
+========================================= */
+
+.dashboard-table {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: separate;
+  border-spacing: 0;
+  direction: rtl;
+}
+
+.dashboard-table thead th {
+  padding: 16px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+  color: #38536f;
+  background: linear-gradient(
+    180deg,
+    #f5f9fe 0%,
+    #edf3fa 100%
+  );
+  border-bottom: 1px solid #dce7f2;
+}
+
+.dark .dashboard-table thead th {
+  color: #d7e7f8;
+  background: linear-gradient(
+    180deg,
+    #1c2d44 0%,
+    #17263a 100%
+  );
+  border-bottom-color: #30445e;
+}
+
+/* Dotted column separators */
+.dashboard-table th + th,
+.dashboard-table td + td {
+  border-inline-start: 1px dashed rgba(105, 139, 177, 0.30);
+}
+
+.dashboard-table tbody td {
+  padding: 19px 16px;
+  vertical-align: middle;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--foreground);
+}
+
+.dashboard-table tbody tr:not(:last-child) td {
+  border-bottom: 1px dashed rgba(105, 139, 177, 0.30);
+}
+
+.dashboard-table tbody tr {
+  transition: background 220ms ease;
+}
+
+.dashboard-table tbody tr:hover {
+  background: #f2f7fd;
+}
+
+.dark .dashboard-table tbody tr:hover {
+  background: #1a2b42;
+}
+
+.dashboard-table .ticket-number {
+  color: #245a8d;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+.dark .dashboard-table .ticket-number {
+  color: #8fc5fa;
+}
+
+/* =========================================
+   Premium Glass Primary Button
+========================================= */
+
+.dashboard-glass-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  color: #12385f !important;
+
+  background: linear-gradient(
+    145deg,
+    #ffffff 0%,
+    #e0efff 35%,
+    #a2ceff 72%,
+    #80b7f5 100%
+  ) !important;
+
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(44, 110, 178, 0.12),
+    0 5px 14px rgba(40, 105, 168, 0.16),
+    0 0 0 1px rgba(105, 160, 214, 0.32);
+
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    filter 220ms ease;
+}
+
+.dashboard-glass-button::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.48),
+    transparent 45%,
+    rgba(255, 255, 255, 0.12)
+  );
+  pointer-events: none;
+}
+
+.dashboard-glass-button:hover {
+  transform: translateY(-2px);
+  filter: saturate(1.12);
+
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 22px rgba(40, 105, 168, 0.23),
+    0 0 0 2px rgba(130, 186, 239, 0.25);
+}
+
+.dashboard-glass-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* =========================================
+   Premium Outline Button
+========================================= */
+
+.dashboard-outline-button {
+  color: #294d70 !important;
+
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #f3f8fe 100%
+  ) !important;
+
+  border: 1px solid #cbdced !important;
+
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 2px 7px rgba(35, 75, 120, 0.05);
+
+  transition: all 220ms ease;
+}
+
+.dashboard-outline-button:hover {
+  color: #174b7a !important;
+  border-color: #8eb9e5 !important;
+  background: #eaf4ff !important;
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 14px rgba(35, 90, 145, 0.10);
+}
+
+/* Table action button */
+
+.dashboard-row-action {
+  color: #245a8d !important;
+  background: #edf5fd !important;
+  border: 1px solid #c6dbef !important;
+  box-shadow: inset 0 1px 0 #ffffff;
+  transition: all 200ms ease;
+}
+
+.dashboard-row-action:hover {
+  color: #173b63 !important;
+  background: #dcecff !important;
+  border-color: #8fb8df !important;
+  transform: translateY(-1px);
+}
+
+/* Dark mode */
+
+.dark .dashboard-outline-button {
+  color: #d6e8fa !important;
+  background: linear-gradient(
+    180deg,
+    #1e324b,
+    #17283e
+  ) !important;
+  border-color: #3a5878 !important;
+}
+
+.dark .dashboard-outline-button:hover {
+  background: #263f5e !important;
+  border-color: #639bd0 !important;
+}
+
+.dark .dashboard-row-action {
+  color: #a9d2fa !important;
+  background: #1c3450 !important;
+  border-color: #365b7f !important;
+}
+
+.dark .dashboard-row-action:hover {
+  background: #284766 !important;
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-glass-button,
+  .dashboard-outline-button,
+  .dashboard-row-action {
+    transition: none;
+  }
+
+  .dashboard-glass-button:hover,
+  .dashboard-outline-button:hover,
+  .dashboard-row-action:hover {
+    transform: none;
+  }
+}
+
+/* =========================================
+   PREMIUM GLASS BUTTON
+========================================= */
+
+.glass-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  white-space: nowrap;
+  text-decoration: none;
+  font-family: inherit;
+  font-weight: 700;
+
+  color: #12385f;
+
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  border-radius: 999px;
+
+  background:
+    radial-gradient(
+      115% 150% at 50% 18%,
+      rgba(65, 155, 255, 0.98) 0%,
+      rgba(125, 188, 255, 0.95) 40%,
+      rgba(215, 236, 255, 0.98) 80%,
+      #ffffff 100%
+    );
+
+  box-shadow:
+    0 0 0 1px rgba(79, 142, 207, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -5px 12px rgba(45, 105, 167, 0.13),
+    0 8px 20px rgba(35, 91, 150, 0.15);
+
+  cursor: pointer;
+
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms ease,
+    filter 280ms ease;
+
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Glass reflection */
+
+.glass-button::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+
+  background:
+    linear-gradient(
+      140deg,
+      rgba(255, 255, 255, 0.72),
+      transparent 38%,
+      transparent 70%,
+      rgba(255, 255, 255, 0.4)
+    );
+}
+
+/* Moving light reflection */
+
+.glass-button::after {
+  content: "";
+  position: absolute;
+  top: -80%;
+  left: -45%;
+  z-index: 1;
+
+  width: 38%;
+  height: 260%;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.82),
+    transparent
+  );
+
+  transform: rotate(28deg) translateX(-220%);
+  transition: transform 850ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  pointer-events: none;
+}
+
+/* Content */
+
+.glass-button__content {
+  position: relative;
+  z-index: 2;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+/* Sizes */
+
+.glass-button--sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.glass-button--md {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 13px;
+}
+
+.glass-button--lg {
+  min-height: 50px;
+  padding: 0 26px;
+  font-size: 14px;
+}
+
+/* Secondary glass */
+
+.glass-button--secondary {
+  color: #234b73;
+
+  background:
+    radial-gradient(
+      120% 150% at 50% 15%,
+      #ffffff 0%,
+      #f1f8ff 48%,
+      #dcecff 100%
+    );
+
+  border-color: rgba(255, 255, 255, 0.98);
+
+  box-shadow:
+    0 0 0 1px rgba(78, 137, 195, 0.18),
+    inset 0 1px 0 #ffffff,
+    inset 0 -3px 8px rgba(55, 112, 166, 0.08),
+    0 5px 14px rgba(35, 91, 150, 0.09);
+}
+
+/* Hover */
+
+.glass-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 0 0 1px rgba(79, 142, 207, 0.28),
+    inset 0 1px 0 #ffffff,
+    0 12px 26px rgba(35, 91, 150, 0.2);
+}
+
+.glass-button:hover::after {
+  transform: rotate(28deg) translateX(550%);
+}
+
+/* Active */
+
+.glass-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Focus */
+
+.glass-button:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.3);
+  outline-offset: 3px;
+}
+
+/* Disabled */
+
+.glass-button:disabled,
+.glass-button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Dark mode */
+
+.dark .glass-button--secondary {
+  color: #e6f2ff;
+
+  background:
+    radial-gradient(
+      120% 150% at 50% 15%,
+      #456d94 0%,
+      #294c70 55%,
+      #183550 100%
+    );
+
+  border-color: rgba(180, 215, 250, 0.6);
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-button,
+  .glass-button::after {
+    transition: none;
+  }
+}
