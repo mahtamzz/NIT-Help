@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { LoadingSpinner, EmptyState } from '@/components/ui/empty-state';
-import { Settings2, PlusCircle, Edit, FolderPlus, Layers, Clock, Building2 } from 'lucide-react';
+import { Settings2, PlusCircle, Edit, FolderPlus, Layers, Clock, Building2, Users } from 'lucide-react';
 
 export const ServicesManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -33,6 +33,7 @@ export const ServicesManagementPage: React.FC = () => {
   const [defaultPriority, setDefaultPriority] = useState<TicketPriority>(TicketPriority.NORMAL);
   const [targetHours, setTargetHours] = useState(24);
   const [isServiceActive, setIsServiceActive] = useState(true);
+  const [selectedSpecialistIds, setSelectedSpecialistIds] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Fetch categories with nested services
@@ -49,6 +50,15 @@ export const ServicesManagementPage: React.FC = () => {
     queryKey: ['admin-dept-options'],
     queryFn: async () => {
       const res = await api.get('/departments');
+      return res.data;
+    },
+  });
+
+  // Fetch active specialists for service responsibility assignment
+  const { data: specialists } = useQuery({
+    queryKey: ['admin-specialists-options'],
+    queryFn: async () => {
+      const res = await api.get('/users/specialists');
       return res.data;
     },
   });
@@ -75,6 +85,9 @@ export const ServicesManagementPage: React.FC = () => {
   // Create Service Mutation
   const createServiceMutation = useMutation({
     mutationFn: async () => {
+      if (selectedSpecialistIds.length === 0) {
+        throw new Error('هر خدمت فعال باید حداقل یک کارشناس مسئول فعال داشته باشد');
+      }
       const res = await api.post('/services', {
         name: serviceName.trim(),
         description: serviceDesc.trim() || undefined,
@@ -82,6 +95,7 @@ export const ServicesManagementPage: React.FC = () => {
         departmentId: serviceDeptId,
         defaultPriority,
         targetResolutionHours: Number(targetHours),
+        specialistIds: selectedSpecialistIds,
       });
       return res.data;
     },
@@ -96,6 +110,9 @@ export const ServicesManagementPage: React.FC = () => {
   // Edit Service Mutation
   const editServiceMutation = useMutation({
     mutationFn: async () => {
+      if (isServiceActive && selectedSpecialistIds.length === 0) {
+        throw new Error('هر خدمت فعال باید حداقل یک کارشناس مسئول فعال داشته باشد');
+      }
       const res = await api.patch(`/services/${editingService.id}`, {
         name: serviceName.trim(),
         description: serviceDesc.trim() || undefined,
@@ -104,6 +121,7 @@ export const ServicesManagementPage: React.FC = () => {
         defaultPriority,
         targetResolutionHours: Number(targetHours),
         isActive: isServiceActive,
+        specialistIds: selectedSpecialistIds,
       });
       return res.data;
     },
@@ -124,6 +142,7 @@ export const ServicesManagementPage: React.FC = () => {
     setDefaultPriority(TicketPriority.NORMAL);
     setTargetHours(24);
     setIsServiceActive(true);
+    setSelectedSpecialistIds([]);
     setFormError(null);
   };
 
@@ -136,8 +155,15 @@ export const ServicesManagementPage: React.FC = () => {
     setDefaultPriority(s.defaultPriority);
     setTargetHours(s.targetResolutionHours);
     setIsServiceActive(s.isActive);
+    setSelectedSpecialistIds((s.specialists || []).map((sp: any) => sp.userId));
     setFormError(null);
     setEditServiceModalOpen(true);
+  };
+
+  const toggleSpecialistSelection = (userId: string) => {
+    setSelectedSpecialistIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId],
+    );
   };
 
   return (
@@ -228,7 +254,7 @@ export const ServicesManagementPage: React.FC = () => {
                         <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
                           {s.description || 'بدون شرح'}
                         </p>
-                        <div className="flex items-center gap-4 text-[11px] text-muted-foreground pt-1">
+                        <div className="flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground pt-1">
                           <span className="flex items-center gap-1">
                             <Building2 className="h-3 w-3" />
                             واحد مسئول: {s.department?.name || 'نامشخص'}
@@ -236,6 +262,13 @@ export const ServicesManagementPage: React.FC = () => {
                           <span className="flex items-center gap-1">
                             <Clock className="h-3 w-3" />
                             هدف پاسخ‌گویی: {toPersianDigits(s.targetResolutionHours)} ساعت
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            کارشناسان مسئول:{' '}
+                            {s.specialists?.length > 0
+                              ? s.specialists.map((sp: any) => sp.fullName).join('، ')
+                              : 'تعیین نشده'}
                           </span>
                         </div>
                       </div>
@@ -386,6 +419,26 @@ export const ServicesManagementPage: React.FC = () => {
               onChange={(e) => setServiceDesc(e.target.value)}
             />
           </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold">کارشناسان مسئول این خدمت (حداقل یک نفر) *</label>
+            <div className="max-h-36 overflow-y-auto rounded-lg border border-input bg-background p-2.5 space-y-1.5">
+              {(specialists || []).map((sp: any) => (
+                <label key={sp.id} className="flex items-center gap-2 text-xs cursor-pointer hover:bg-muted/40 p-1 rounded">
+                  <input
+                    type="checkbox"
+                    checked={selectedSpecialistIds.includes(sp.id)}
+                    onChange={() => toggleSpecialistSelection(sp.id)}
+                    className="rounded border-border"
+                  />
+                  <span className="font-medium">{sp.fullName}</span>
+                  {sp.departmentName && (
+                    <span className="text-[10px] text-muted-foreground">({sp.departmentName})</span>
+                  )}
+                </label>
+              ))}
+            </div>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setCreateServiceModalOpen(false)}>
@@ -483,6 +536,26 @@ export const ServicesManagementPage: React.FC = () => {
               value={serviceDesc}
               onChange={(e) => setServiceDesc(e.target.value)}
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold">کارشناسان مسئول این خدمت *</label>
+            <div className="max-h-36 overflow-y-auto rounded-lg border border-input bg-background p-2.5 space-y-1.5">
+              {(specialists || []).map((sp: any) => (
+                <label key={sp.id} className="flex items-center gap-2 text-xs cursor-pointer hover:bg-muted/40 p-1 rounded">
+                  <input
+                    type="checkbox"
+                    checked={selectedSpecialistIds.includes(sp.id)}
+                    onChange={() => toggleSpecialistSelection(sp.id)}
+                    className="rounded border-border"
+                  />
+                  <span className="font-medium">{sp.fullName}</span>
+                  {sp.departmentName && (
+                    <span className="text-[10px] text-muted-foreground">({sp.departmentName})</span>
+                  )}
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="pt-2">

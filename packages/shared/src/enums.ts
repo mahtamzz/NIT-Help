@@ -55,6 +55,28 @@ export enum AuditAction {
   TICKET_DELETE = 'TICKET_DELETE',
 }
 
+export enum TicketHistoryAction {
+  CREATED = 'CREATED',
+  STATUS_CHANGED = 'STATUS_CHANGED',
+  DEPARTMENT_CHANGED = 'DEPARTMENT_CHANGED',
+  SERVICE_CHANGED = 'SERVICE_CHANGED',
+  MESSAGE_ADDED = 'MESSAGE_ADDED',
+  RESOLVED = 'RESOLVED',
+  CLOSED = 'CLOSED',
+  REOPENED = 'REOPENED',
+}
+
+export const TicketHistoryActionLabelsPersian: Record<TicketHistoryAction, string> = {
+  [TicketHistoryAction.CREATED]: 'ثبت تیکت',
+  [TicketHistoryAction.STATUS_CHANGED]: 'تغییر وضعیت',
+  [TicketHistoryAction.DEPARTMENT_CHANGED]: 'تغییر دپارتمان',
+  [TicketHistoryAction.SERVICE_CHANGED]: 'تغییر خدمت',
+  [TicketHistoryAction.MESSAGE_ADDED]: 'ثبت پیام',
+  [TicketHistoryAction.RESOLVED]: 'حل شده',
+  [TicketHistoryAction.CLOSED]: 'بسته شده',
+  [TicketHistoryAction.REOPENED]: 'بازگشایی مجدد',
+};
+
 export const RoleLabelsPersian: Record<UserRole, string> = {
   [UserRole.STUDENT]: 'دانشجو',
   [UserRole.FACULTY]: 'استاد / کارمند',

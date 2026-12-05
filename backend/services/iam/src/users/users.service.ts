@@ -52,7 +52,6 @@ export class UsersService {
       fullName: user.fullName,
       nationalId: user.nationalId,
       email: user.email ?? null,
-      username: user.username ?? null,
       emailPromptDismissed: user.emailPromptDismissed ?? false,
       role: user.role as SharedUserRole,
       isActive: user.isActive,
@@ -81,7 +80,6 @@ export class UsersService {
         { fullName: { contains: q, mode: 'insensitive' } },
         { nationalId: { contains: this.normalizeNationalId(q), mode: 'insensitive' } },
         { email: { contains: q, mode: 'insensitive' } },
-        { username: { contains: q, mode: 'insensitive' } },
       ];
     }
 
@@ -166,7 +164,6 @@ export class UsersService {
       fullName: string;
       nationalId: string;
       email?: string | null;
-      username?: string;
       password: string;
       role: UserRole;
       departmentId?: string | null;
@@ -190,14 +187,9 @@ export class UsersService {
       throw new BadRequestException('ایمیل وارد شده معتبر نیست');
     }
 
-    const normalizedUsername = data.username?.trim() || null;
-
     const orClauses: any[] = [{ nationalId: normalizedNationalId }];
     if (normalizedEmail) {
       orClauses.push({ email: normalizedEmail });
-    }
-    if (normalizedUsername) {
-      orClauses.push({ username: normalizedUsername });
     }
 
     const existing = await this.prisma.user.findFirst({
@@ -205,7 +197,7 @@ export class UsersService {
     });
 
     if (existing) {
-      throw new ConflictException('کد ملی، ایمیل یا نام کاربری تکراری است');
+      throw new ConflictException('کد ملی یا ایمیل تکراری است');
     }
 
     const passwordHash = await bcrypt.hash(data.password, 10);
@@ -215,7 +207,6 @@ export class UsersService {
         fullName: data.fullName.trim(),
         nationalId: normalizedNationalId,
         email: normalizedEmail,
-        username: normalizedUsername,
         passwordHash,
         role: data.role,
         departmentId: data.departmentId || null,

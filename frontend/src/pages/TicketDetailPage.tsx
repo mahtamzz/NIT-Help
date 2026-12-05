@@ -10,6 +10,7 @@ import {
   TicketPriorityLabelsPersian,
   RoleLabelsPersian,
   ObjectionStatusLabelsPersian,
+  TicketHistoryActionLabelsPersian,
 } from '@nit-help/shared';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, getErrorMessage } from '@/lib/api';
@@ -63,6 +64,8 @@ export const TicketDetailPage: React.FC = () => {
   const [statusNote, setStatusNote] = useState('');
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [reassignMode, setReassignMode] = useState<'service' | 'specialist'>('service');
+  const [targetServiceId, setTargetServiceId] = useState<string>('');
   const [assignedSpecialistId, setAssignedSpecialistId] = useState<string>('');
   const [assignNote, setAssignNote] = useState('');
 
@@ -96,7 +99,32 @@ export const TicketDetailPage: React.FC = () => {
       const res = await api.get(`/users/specialists?departmentId=${ticket.departmentId}`);
       return res.data;
     },
-    enabled: isStaff && !!ticket?.departmentId,
+    enabled: isManagerOrAdmin && !!ticket?.departmentId,
+  });
+
+  // Fetch active services for service-based reassignment
+  const { data: availableServices } = useQuery({
+    queryKey: ['reassign-services-list'],
+    queryFn: async () => {
+      const res = await api.get('/services');
+      return res.data;
+    },
+    enabled: isStaff,
+  });
+
+  // Mutation: Claim unassigned ticket
+  const claimMutation = useMutation({
+    mutationFn: async () => {
+      const res = await api.post(`/tickets/${id}/claim`, {});
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['ticket-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['tickets-list'] });
+    },
+    onError: (err: any) => {
+      setActionError(getErrorMessage(err));
+    },
   });
 
   // Mutation: Send message
@@ -111,6 +139,7 @@ export const TicketDetailPage: React.FC = () => {
     onSuccess: () => {
       setReplyContent('');
       queryClient.invalidateQueries({ queryKey: ['ticket-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['tickets-list'] });
     },
     onError: (err: any) => {
       setActionError(getErrorMessage(err));
@@ -130,25 +159,36 @@ export const TicketDetailPage: React.FC = () => {
       setStatusModalOpen(false);
       setStatusNote('');
       queryClient.invalidateQueries({ queryKey: ['ticket-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['tickets-list'] });
     },
     onError: (err: any) => {
       setActionError(getErrorMessage(err));
     },
   });
 
-  // Mutation: Assign specialist
+  // Mutation: Reassign ticket (to another service or specialist)
   const assignMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.patch(`/tickets/${id}/assignment`, {
-        assignedToId: assignedSpecialistId === 'unassigned' ? null : assignedSpecialistId,
-        note: assignNote.trim() || undefined,
-      });
+      const payload =
+        reassignMode === 'service' || !isManagerOrAdmin
+          ? {
+              serviceId: targetServiceId,
+              note: assignNote.trim() || undefined,
+            }
+          : {
+              assignedToId:
+                assignedSpecialistId === 'unassigned' ? null : assignedSpecialistId,
+              note: assignNote.trim() || undefined,
+            };
+
+      const res = await api.patch(`/tickets/${id}/assignment`, payload);
       return res.data;
     },
     onSuccess: () => {
       setAssignModalOpen(false);
       setAssignNote('');
       queryClient.invalidateQueries({ queryKey: ['ticket-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['tickets-list'] });
     },
     onError: (err: any) => {
       setActionError(getErrorMessage(err));
@@ -287,6 +327,19 @@ export const TicketDetailPage: React.FC = () => {
 
             {/* Quick Actions Bar */}
             <div className="flex flex-wrap items-center gap-2 self-start">
+              {isStaff && !ticket.assignedToId && ticket.status !== TicketStatus.CLOSED && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => claimMutation.mutate()}
+                  isLoading={claimMutation.isPending}
+                  className="text-xs gap-1.5"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>پذیرش تیکت</span>
+                </Button>
+              )}
+
               {isStaff && (
                 <>
                   <Button
@@ -306,6 +359,8 @@ export const TicketDetailPage: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => {
+                      setReassignMode('service');
+                      setTargetServiceId(ticket.serviceId || '');
                       setAssignedSpecialistId(ticket.assignedToId || 'unassigned');
                       setAssignModalOpen(true);
                     }}
@@ -624,7 +679,13 @@ export const TicketDetailPage: React.FC = () => {
                         {formatPersianDate(h.createdAt)}
                       </span>
                     </div>
-                    <p className="text-muted-foreground text-[11px]">{h.note || h.action}</p>
+                    <p className="text-muted-foreground text-[11px]">
+                      {h.note ||
+                        TicketHistoryActionLabelsPersian[
+                          h.action as keyof typeof TicketHistoryActionLabelsPersian
+                        ] ||
+                        h.action}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -678,30 +739,71 @@ export const TicketDetailPage: React.FC = () => {
         </DialogFooter>
       </Dialog>
 
-      {/* MODAL: Assign Specialist */}
+      {/* MODAL: Reassign Service or Specialist */}
       <Dialog open={assignModalOpen} onOpenChange={setAssignModalOpen}>
         <DialogHeader>
-          <DialogTitle>تخصیص / ارجاع تیکت به کارشناس</DialogTitle>
+          <DialogTitle>ارجاع تیکت</DialogTitle>
           <DialogDescription>
-            کارشناس مسئول این تیکت را تعیین فرمایید.
+            با ارجاع تیکت به خدمت دیگر، دپارتمان به‌صورت خودکار به‌روزرسانی شده و کارشناسان مسئول خدمت جدید تیکت را دریافت می‌کنند.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold">انتخاب کارشناس</label>
-            <select
-              value={assignedSpecialistId}
-              onChange={(e) => setAssignedSpecialistId(e.target.value)}
-              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-xs"
-            >
-              <option value="unassigned">-- بدون تخصیص (در صف دپارتمان) --</option>
-              {(specialists || []).map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.fullName} ({RoleLabelsPersian[s.role as keyof typeof RoleLabelsPersian]})
-                </option>
-              ))}
-            </select>
-          </div>
+          {isManagerOrAdmin && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={reassignMode === 'service' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setReassignMode('service')}
+                className="text-xs"
+              >
+                ارجاع به خدمت دیگر
+              </Button>
+              <Button
+                type="button"
+                variant={reassignMode === 'specialist' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setReassignMode('specialist')}
+                className="text-xs"
+              >
+                تخصیص مستقیم کارشناس
+              </Button>
+            </div>
+          )}
+
+          {reassignMode === 'service' || !isManagerOrAdmin ? (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">انتخاب خدمت مقصد</label>
+              <select
+                value={targetServiceId}
+                onChange={(e) => setTargetServiceId(e.target.value)}
+                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-xs"
+              >
+                {(availableServices || []).map((s: any) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.departmentName})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">انتخاب کارشناس</label>
+              <select
+                value={assignedSpecialistId}
+                onChange={(e) => setAssignedSpecialistId(e.target.value)}
+                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-xs"
+              >
+                <option value="unassigned">-- بدون تخصیص (در صندوق ورودی خدمت) --</option>
+                {(specialists || []).map((s: any) => (
+                  <option key={s.id} value={s.id}>
+                    {s.fullName} ({RoleLabelsPersian[s.role as keyof typeof RoleLabelsPersian]})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <label className="text-xs font-bold">یادداشت ارجاع (اختیاری)</label>
             <Input
@@ -718,8 +820,12 @@ export const TicketDetailPage: React.FC = () => {
           <Button
             onClick={() => assignMutation.mutate()}
             isLoading={assignMutation.isPending}
+            disabled={
+              (reassignMode === 'service' || !isManagerOrAdmin) &&
+              (!targetServiceId || targetServiceId === ticket.serviceId)
+            }
           >
-            ذخیره ارجاع
+            ثبت ارجاع
           </Button>
         </DialogFooter>
       </Dialog>

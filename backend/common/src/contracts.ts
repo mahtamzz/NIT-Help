@@ -10,7 +10,6 @@ export interface AuthenticatedUser {
   id: string;
   nationalId?: string;
   email: string | null;
-  username?: string | null;
   fullName: string;
   role: UserRole;
   departmentId: string | null;
@@ -51,7 +50,9 @@ export interface TicketAccessContextResponse {
   ticketId: string;
   requesterId?: string;
   departmentId?: string;
+  serviceId?: string;
   assignedToId?: string | null;
+  responsibleSpecialistIds?: string[];
   messageIsInternal?: boolean;
 }
 
@@ -60,7 +61,6 @@ export interface UserSyncPayload {
   fullName: string;
   nationalId?: string;
   email: string | null;
-  username?: string | null;
   role: UserRole;
   departmentId: string | null;
   departmentName?: string | null;
@@ -90,6 +90,7 @@ export interface TicketEventSnapshot {
   departmentName: string;
   departmentManagerId: string | null;
   assignedToId: string | null;
+  responsibleSpecialistIds?: string[];
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;
@@ -115,6 +116,12 @@ export interface TicketAssignedEventPayload {
   oldAssigneeName: string;
   newAssigneeId: string | null;
   newAssigneeName: string;
+  serviceChanged?: boolean;
+  oldServiceId?: string;
+  newServiceId?: string;
+  oldDepartmentId?: string;
+  newDepartmentId?: string;
+  responsibleSpecialistIds?: string[];
   note?: string;
   actor: AuthenticatedUser;
 }

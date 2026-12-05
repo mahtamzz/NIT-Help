@@ -17,6 +17,7 @@ import {
 } from '@nit-help/shared';
 import { AddTicketMessageUseCase } from '../application/use-cases/add-ticket-message.use-case';
 import { AssignTicketUseCase } from '../application/use-cases/assign-ticket.use-case';
+import { ClaimTicketUseCase } from '../application/use-cases/claim-ticket.use-case';
 import { CreateTicketUseCase } from '../application/use-cases/create-ticket.use-case';
 import { GetTicketDetailUseCase } from '../application/use-cases/get-ticket-detail.use-case';
 import { ListTicketsUseCase } from '../application/use-cases/list-tickets.use-case';
@@ -34,6 +35,7 @@ export class TicketsController {
     private readonly createTicketUseCase: CreateTicketUseCase,
     private readonly listTicketsUseCase: ListTicketsUseCase,
     private readonly getTicketDetailUseCase: GetTicketDetailUseCase,
+    private readonly claimTicketUseCase: ClaimTicketUseCase,
     private readonly updateTicketStatusUseCase: UpdateTicketStatusUseCase,
     private readonly assignTicketUseCase: AssignTicketUseCase,
     private readonly addTicketMessageUseCase: AddTicketMessageUseCase,
@@ -69,6 +71,7 @@ export class TicketsController {
     @Query('departmentId') departmentId?: string,
     @Query('assignedToId') assignedToId?: string,
     @Query('requesterId') requesterId?: string,
+    @Query('inboxMode') inboxMode?: 'all' | 'unassigned' | 'mine',
     @Query('sortBy') sortBy?: string,
     @Query('sortOrder') sortOrder?: 'asc' | 'desc',
   ) {
@@ -82,6 +85,7 @@ export class TicketsController {
       departmentId,
       assignedToId,
       requesterId,
+      inboxMode,
       sortBy,
       sortOrder,
     });
@@ -96,6 +100,16 @@ export class TicketsController {
     return this.getTicketDetailUseCase.execute(id, user);
   }
 
+  @Post(':id/claim')
+  @ApiOperation({ summary: 'پذیرش تیکت بدون مسئول توسط کارشناس مسئول خدمت' })
+  async claimTicket(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body?: { note?: string },
+  ) {
+    return this.claimTicketUseCase.execute(id, user, body?.note);
+  }
+
   @Patch(':id/status')
   @ApiOperation({ summary: 'تغییر وضعیت تیکت' })
   async updateStatus(
@@ -107,11 +121,17 @@ export class TicketsController {
   }
 
   @Patch(':id/assignment')
-  @ApiOperation({ summary: 'تخصیص یا ارجاع تیکت به کارشناس یا واحد دیگر' })
+  @ApiOperation({ summary: 'ارجاع تیکت به خدمت دیگر یا تخصیص کارشناس' })
   async assignTicket(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: { departmentId?: string; assignedToId: string | null; note?: string },
+    @Body()
+    body: {
+      serviceId?: string;
+      departmentId?: string;
+      assignedToId?: string | null;
+      note?: string;
+    },
   ) {
     return this.assignTicketUseCase.execute(id, user, body);
   }

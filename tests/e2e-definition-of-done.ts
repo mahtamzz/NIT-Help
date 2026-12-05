@@ -158,18 +158,20 @@ async function runE2EVerification() {
   if (!foundInQueue) throw new Error('Ticket not found in department queue!');
   console.log(`✅ Ticket ${createdTicket.ticketNumber} verified in IT Department queue.`);
 
-  // Step 8: Specialist opens the ticket
+  // Step 8: Specialist opens the ticket (viewing must NOT auto-claim)
   console.log('Step 8: Specialist opens the ticket details...');
   const specTicketDetail = await specialistClient.get(`/tickets/${createdTicket.id}`);
-  console.log(`✅ Specialist opened ticket. Messages count: ${specTicketDetail.messages.length}`);
+  if (specTicketDetail.assignedToId !== null) {
+    throw new Error('Viewing a ticket must not auto-claim or assign it!');
+  }
+  console.log(`✅ Specialist opened ticket (assignedToId remains null). Messages count: ${specTicketDetail.messages.length}`);
 
-  // Step 9: Specialist takes ownership of the ticket
-  console.log('Step 9: Specialist takes ownership of the ticket...');
-  const assignRes = await specialistClient.patch(`/tickets/${createdTicket.id}/assignment`, {
-    assignedToId: specUser.id,
+  // Step 9: Specialist explicitly claims the ticket
+  console.log('Step 9: Specialist claims the ticket...');
+  const assignRes = await specialistClient.post(`/tickets/${createdTicket.id}/claim`, {
     note: 'کارشناس مسئولیت رسیدگی به تیکت را بر عهده گرفت',
   });
-  console.log(`✅ Assigned to specialist: ${assignRes.assignedToId}`);
+  console.log(`✅ Claimed by specialist: ${assignRes.assignedToId}`);
 
   // Step 10: Specialist changes status to In Progress
   console.log('Step 10: Specialist changes status to IN_PROGRESS...');

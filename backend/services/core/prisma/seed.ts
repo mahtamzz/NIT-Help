@@ -1,6 +1,7 @@
 import { SEED_IDS } from '@nit-help/microservice-common';
 import {
   PrismaClient,
+  TicketHistoryAction,
   TicketPriority,
   TicketStatus,
   UserRole,
@@ -9,14 +10,13 @@ import {
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Seeding Core schema (user replicas, departments, services, tickets)...');
+  console.log('🌱 Seeding Core schema (user replicas, departments, services, specialists, tickets)...');
 
   const userReplicas = [
     {
       id: SEED_IDS.USERS.ADMIN,
       nationalId: '0010000001',
       email: 'admin@nit.ac.ir',
-      username: 'admin',
       fullName: 'مهندس محمد علوی (مدیر ارشد سامانه)',
       role: UserRole.ADMIN,
       departmentId: null,
@@ -25,7 +25,6 @@ async function main() {
       id: SEED_IDS.USERS.IT_MANAGER,
       nationalId: '0010000002',
       email: 'it.manager@nit.ac.ir',
-      username: 'it_manager',
       fullName: 'دکتر رضا حسینی (مدیر فناوری اطلاعات)',
       role: UserRole.MANAGER,
       departmentId: SEED_IDS.DEPARTMENTS.IT,
@@ -34,7 +33,6 @@ async function main() {
       id: SEED_IDS.USERS.EDU_MANAGER,
       nationalId: '0010000003',
       email: 'edu.manager@nit.ac.ir',
-      username: 'edu_manager',
       fullName: 'دکتر مریم صادقی (مدیر امور آموزشی)',
       role: UserRole.MANAGER,
       departmentId: SEED_IDS.DEPARTMENTS.EDU,
@@ -43,7 +41,6 @@ async function main() {
       id: SEED_IDS.USERS.FAC_MANAGER,
       nationalId: '0010000004',
       email: 'facilities.manager@nit.ac.ir',
-      username: 'fac_manager',
       fullName: 'مهندس علی کاظمی (مدیر تأسیسات)',
       role: UserRole.MANAGER,
       departmentId: SEED_IDS.DEPARTMENTS.FAC,
@@ -52,7 +49,6 @@ async function main() {
       id: SEED_IDS.USERS.IT_SPECIALIST,
       nationalId: '0010000005',
       email: 'it.specialist@nit.ac.ir',
-      username: 'it_spec',
       fullName: 'مهندس امیر قاسمی (کارشناس شبکه و سامانه‌ها)',
       role: UserRole.SPECIALIST,
       departmentId: SEED_IDS.DEPARTMENTS.IT,
@@ -61,7 +57,6 @@ async function main() {
       id: SEED_IDS.USERS.EDU_SPECIALIST,
       nationalId: '0010000006',
       email: 'edu.specialist@nit.ac.ir',
-      username: 'edu_spec',
       fullName: 'سرکار خانم ناصری (کارشناس فارغ‌التحصیلان)',
       role: UserRole.SPECIALIST,
       departmentId: SEED_IDS.DEPARTMENTS.EDU,
@@ -70,7 +65,6 @@ async function main() {
       id: SEED_IDS.USERS.FAC_SPECIALIST,
       nationalId: '0010000007',
       email: 'fac.specialist@nit.ac.ir',
-      username: 'fac_spec',
       fullName: 'آقای احمد مرادی (کارشناس تأسیسات و نگهداری)',
       role: UserRole.SPECIALIST,
       departmentId: SEED_IDS.DEPARTMENTS.FAC,
@@ -79,7 +73,6 @@ async function main() {
       id: SEED_IDS.USERS.STUDENT,
       nationalId: '0010000008',
       email: null,
-      username: 'student',
       fullName: 'علی اکبری (دانشجوی مهندسی کامپیوتر)',
       role: UserRole.STUDENT,
       departmentId: null,
@@ -88,7 +81,6 @@ async function main() {
       id: SEED_IDS.USERS.FACULTY,
       nationalId: '0010000009',
       email: 'faculty@nit.ac.ir',
-      username: 'faculty',
       fullName: 'دکتر بهنام مرادی (عضو هیئت علمی دانشکده برق)',
       role: UserRole.FACULTY,
       departmentId: null,
@@ -205,7 +197,7 @@ async function main() {
     },
   });
 
-  await prisma.service.upsert({
+  const portalService = await prisma.service.upsert({
     where: { id: SEED_IDS.SERVICES.PORTAL },
     update: {},
     create: {
@@ -250,6 +242,31 @@ async function main() {
     },
   });
 
+  // Service responsibilities (active services require at least one active specialist)
+  const serviceSpecialists = [
+    { serviceId: internetService.id, userId: SEED_IDS.USERS.IT_SPECIALIST },
+    { serviceId: portalService.id, userId: SEED_IDS.USERS.IT_SPECIALIST },
+    { serviceId: certService.id, userId: SEED_IDS.USERS.EDU_SPECIALIST },
+    { serviceId: repairService.id, userId: SEED_IDS.USERS.FAC_SPECIALIST },
+  ];
+
+  for (const ss of serviceSpecialists) {
+    await prisma.serviceSpecialist.upsert({
+      where: {
+        serviceId_userId: {
+          serviceId: ss.serviceId,
+          userId: ss.userId,
+        },
+      },
+      update: { isActive: true },
+      create: {
+        serviceId: ss.serviceId,
+        userId: ss.userId,
+        isActive: true,
+      },
+    });
+  }
+
   const t1 = await prisma.ticket.upsert({
     where: { ticketNumber: 'NIT-20261107-1001' },
     update: {},
@@ -261,7 +278,6 @@ async function main() {
         'با سلام، از دیروز اتصال وای‌فای خوابگاه بلوک ۳ به طور مکرر قطع می‌شود و امکان اتصال به منابع کتابخانه دانشگاه وجود ندارد. لطفا بررسی فرمایید.',
       requesterId: SEED_IDS.USERS.STUDENT,
       serviceId: internetService.id,
-      departmentId: itDept.id,
       assignedToId: SEED_IDS.USERS.IT_SPECIALIST,
       status: TicketStatus.IN_PROGRESS,
       priority: TicketPriority.HIGH,
@@ -304,24 +320,28 @@ async function main() {
         {
           ticketId: t1.id,
           actorId: SEED_IDS.USERS.STUDENT,
-          action: 'TICKET_CREATED',
-          newValue: TicketStatus.NEW,
+          action: TicketHistoryAction.CREATED,
+          newValue: {
+            status: TicketStatus.NEW,
+            serviceId: internetService.id,
+            departmentId: itDept.id,
+          },
           note: 'تیکت توسط دانشجو ایجاد شد',
         },
         {
           ticketId: t1.id,
-          actorId: SEED_IDS.USERS.IT_MANAGER,
-          action: 'TICKET_ASSIGNED',
-          oldValue: 'بدون تخصیص',
-          newValue: 'مهندس امیر قاسمی (کارشناس شبکه و سامانه‌ها)',
-          note: 'تیکت به کارشناس شبکه تخصیص داده شد',
+          actorId: SEED_IDS.USERS.IT_SPECIALIST,
+          action: TicketHistoryAction.STATUS_CHANGED,
+          oldValue: { status: TicketStatus.NEW, assignedToId: null },
+          newValue: { status: TicketStatus.ASSIGNED, assignedToId: SEED_IDS.USERS.IT_SPECIALIST },
+          note: 'تیکت توسط کارشناس شبکه پذیرفته شد',
         },
         {
           ticketId: t1.id,
           actorId: SEED_IDS.USERS.IT_SPECIALIST,
-          action: 'STATUS_CHANGED',
-          oldValue: TicketStatus.ASSIGNED,
-          newValue: TicketStatus.IN_PROGRESS,
+          action: TicketHistoryAction.STATUS_CHANGED,
+          oldValue: { status: TicketStatus.ASSIGNED },
+          newValue: { status: TicketStatus.IN_PROGRESS },
           note: 'تغییر وضعیت به در حال بررسی',
         },
       ],
@@ -339,7 +359,6 @@ async function main() {
         'احتراما اینجانب نیازمند گواهی اشتغال به تحصیل رسمی با ذکر تعداد واحدهای گذرانده شده جهت تمدید معافیت تحصیلی هستم.',
       requesterId: SEED_IDS.USERS.STUDENT,
       serviceId: certService.id,
-      departmentId: eduDept.id,
       assignedToId: SEED_IDS.USERS.EDU_SPECIALIST,
       status: TicketStatus.RESOLVED,
       priority: TicketPriority.NORMAL,
@@ -369,8 +388,7 @@ async function main() {
         'تصویر ویدئو پروژکتور کلاس ۱۰۲ چشمک می‌زند و پس از چند دقیقه خاموش می‌شود. لطفا پیش از شروع کلاس‌های فردا بررسی فرمایید.',
       requesterId: SEED_IDS.USERS.FACULTY,
       serviceId: repairService.id,
-      departmentId: facDept.id,
-      assignedToId: SEED_IDS.USERS.FAC_SPECIALIST,
+      assignedToId: null,
       status: TicketStatus.NEW,
       priority: TicketPriority.NORMAL,
     },

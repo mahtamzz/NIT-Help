@@ -32,8 +32,8 @@ describe('Media Attachments Use Cases (StoragePort + Clean Architecture)', () =>
 
   const student: AuthenticatedUser = {
     id: 'student-1',
-    email: 's@nit.ac.ir',
-    username: 'student',
+    nationalId: '0010000008',
+    email: null,
     fullName: 'دانشجو',
     role: UserRole.STUDENT,
     departmentId: null,

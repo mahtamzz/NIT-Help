@@ -34,8 +34,9 @@ export const UpdateTicketStatusSchema = z.object({
 export type UpdateTicketStatusDto = z.infer<typeof UpdateTicketStatusSchema>;
 
 export const AssignTicketSchema = z.object({
+  serviceId: z.string().uuid('شناسه خدمت معتبر نیست').optional(),
   departmentId: z.string().uuid('شناسه واحد معتبر نیست').optional(),
-  assignedToId: z.string().uuid('شناسه کارشناس معتبر نیست').nullable(),
+  assignedToId: z.string().uuid('شناسه کارشناس معتبر نیست').nullable().optional(),
   note: z.string().optional(),
 });
 
@@ -82,7 +83,6 @@ export const CreateUserSchema = z
       .optional()
       .nullable()
       .or(z.literal('')),
-    username: z.string().min(3, 'نام کاربری باید حداقل ۳ نویسه باشد').optional(),
     password: z.string().min(6, 'رمز عبور باید حداقل ۶ نویسه باشد'),
     role: z.nativeEnum(UserRole),
     departmentId: z.string().uuid().optional().nullable(),
@@ -146,6 +146,7 @@ export const CreateServiceSchema = z.object({
   departmentId: z.string().uuid('شناسه واحد نامعتبر است'),
   defaultPriority: z.nativeEnum(TicketPriority).default(TicketPriority.NORMAL),
   targetResolutionHours: z.number().int().min(1).default(48),
+  specialistIds: z.array(z.string().uuid()).min(1, 'حداقل یک کارشناس مسئول الزامی است'),
 });
 
 export type CreateServiceDto = z.infer<typeof CreateServiceSchema>;

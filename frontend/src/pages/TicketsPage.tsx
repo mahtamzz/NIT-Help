@@ -124,14 +124,16 @@ function TrackingNumber({ number, id }: { number: string; id: string }) {
 }
 
 export const TicketsPage: React.FC = () => {
-  const { hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
   const isStaff = hasRole(UserRole.SPECIALIST, UserRole.MANAGER, UserRole.ADMIN);
+  const isSpecialist = user?.role === UserRole.SPECIALIST;
 
   // Filter and pagination state
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<string>('');
   const [priority, setPriority] = useState<string>('');
   const [departmentId, setDepartmentId] = useState<string>('');
+  const [inboxMode, setInboxMode] = useState<'all' | 'unassigned' | 'mine'>('all');
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -147,7 +149,7 @@ export const TicketsPage: React.FC = () => {
 
   // Fetch tickets query
   const { data: ticketsData, isLoading, isError, isFetching, refetch } = useQuery({
-    queryKey: ['tickets-list', page, search, status, priority, departmentId, sortBy, sortOrder],
+    queryKey: ['tickets-list', page, search, status, priority, departmentId, inboxMode, sortBy, sortOrder],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append('page', String(page));
@@ -156,6 +158,7 @@ export const TicketsPage: React.FC = () => {
       if (status) params.append('status', status);
       if (priority) params.append('priority', priority);
       if (departmentId) params.append('departmentId', departmentId);
+      if (isSpecialist && inboxMode !== 'all') params.append('inboxMode', inboxMode);
       params.append('sortBy', sortBy);
       params.append('sortOrder', sortOrder);
 
@@ -305,10 +308,39 @@ export const TicketsPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <button type="button" onClick={() => void refetch()} disabled={isFetching} className={SECONDARY}>
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
-            به‌روزرسانی
-          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isSpecialist && (
+              <div className="inline-flex rounded-[9px] border border-border bg-muted/40 p-1 text-xs">
+                {[
+                  { key: 'all' as const, label: 'همه کارتابل' },
+                  { key: 'unassigned' as const, label: 'صندوق ورودی (بدون مسئول)' },
+                  { key: 'mine' as const, label: 'تیکت‌های من' },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setInboxMode(tab.key);
+                      setPage(1);
+                    }}
+                    className={`rounded-[7px] px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                      inboxMode === tab.key
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button type="button" onClick={() => void refetch()} disabled={isFetching} className={SECONDARY}>
+              <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+              به‌روزرسانی
+            </button>
+          </div>
         </div>
 
         {isLoading ? (

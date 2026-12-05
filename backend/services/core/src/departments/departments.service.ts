@@ -4,6 +4,7 @@ import {
   EVENT_PATTERNS,
   EventBusService,
 } from '@nit-help/microservice-common';
+import { TicketStatus } from '.prisma/core-client';
 import { UserDirectoryService } from '../clients/user-directory.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -16,17 +17,43 @@ export class DepartmentsService {
   ) {}
 
   async findAll() {
-    const departments = await this.prisma.department.findMany({
-      include: {
-        _count: {
-          select: {
-            services: true,
-            tickets: true,
+    const [departments, openTickets] = await Promise.all([
+      this.prisma.department.findMany({
+        include: {
+          _count: {
+            select: {
+              services: true,
+            },
           },
         },
-      },
-      orderBy: { name: 'asc' },
-    });
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.ticket.findMany({
+        where: {
+          status: {
+            in: [
+              TicketStatus.NEW,
+              TicketStatus.ASSIGNED,
+              TicketStatus.IN_PROGRESS,
+              TicketStatus.WAITING_FOR_REQUESTER,
+            ],
+          },
+        },
+        select: {
+          service: {
+            select: { departmentId: true },
+          },
+        },
+      }),
+    ]);
+
+    const openTicketsCountMap = new Map<string, number>();
+    for (const t of openTickets) {
+      const deptId = t.service?.departmentId;
+      if (deptId) {
+        openTicketsCountMap.set(deptId, (openTicketsCountMap.get(deptId) || 0) + 1);
+      }
+    }
 
     const managerMap = await this.userDirectory.resolveUsersByIds(
       departments.map((d) => d.managerId),
@@ -50,7 +77,7 @@ export class DepartmentsService {
       isActive: d.isActive,
       membersCount: membersCountMap.get(d.id) ?? 0,
       servicesCount: d._count.services,
-      openTicketsCount: d._count.tickets,
+      openTicketsCount: openTicketsCountMap.get(d.id) ?? 0,
     }));
   }
 

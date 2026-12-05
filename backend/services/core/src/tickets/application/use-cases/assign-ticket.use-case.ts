@@ -1,5 +1,5 @@
 import { EVENT_PATTERNS } from '@nit-help/microservice-common';
-import { TicketStatus } from '@nit-help/shared';
+import { TicketStatus, UserRole } from '@nit-help/shared';
 import {
   TicketNotFoundError,
   TicketValidationError,
@@ -21,13 +21,97 @@ export class AssignTicketUseCase {
   async execute(
     ticketId: string,
     user: TicketActorContext,
-    command: { departmentId?: string; assignedToId: string | null; note?: string },
+    command: {
+      serviceId?: string;
+      departmentId?: string;
+      assignedToId?: string | null;
+      note?: string;
+    },
   ) {
-    TicketPolicy.assertCanAssignTicket(user);
-
     const ticket = await this.ticketRepository.findTicketForMutation(ticketId);
     if (!ticket) {
       throw new TicketNotFoundError('تیکت یافت نشد');
+    }
+
+    const isResponsibleForService =
+      user.role === UserRole.SPECIALIST
+        ? await this.ticketRepository.isServiceSpecialist(ticket.serviceId, user.id)
+        : false;
+
+    TicketPolicy.assertCanReassignTicket(ticket, user, isResponsibleForService);
+
+    if (ticket.status === TicketStatus.CLOSED) {
+      throw new TicketValidationError('تیکت بسته شده قابل ارجاع مجدد نیست');
+    }
+
+    const userMap = await this.userDirectory.resolveUsersByIds([ticket.assignedToId]);
+    const oldAssigneeName =
+      (ticket.assignedToId && userMap.get(ticket.assignedToId)?.fullName) ||
+      'بدون تخصیص';
+
+    // Service-based reassignment (clears assignedToId so new service specialists receive it)
+    if (command.serviceId && command.serviceId !== ticket.serviceId) {
+      const targetService =
+        await this.ticketRepository.findActiveServiceWithDepartment(command.serviceId);
+
+      if (!targetService || !targetService.isActive) {
+        throw new TicketValidationError('خدمت مقصد معتبر نیست یا غیرفعال شده است');
+      }
+
+      if (
+        !targetService.activeSpecialistIds ||
+        targetService.activeSpecialistIds.length === 0
+      ) {
+        throw new TicketValidationError(
+          'برای خدمت مقصد کارشناس مسئول فعالی تعریف نشده است',
+        );
+      }
+
+      const newStatus = TicketStatus.NEW;
+      const updated = await this.ticketRepository.reassignTicketServiceWithHistory({
+        ticketId,
+        actorId: user.id,
+        oldServiceId: ticket.serviceId,
+        oldServiceName: ticket.service.name,
+        newServiceId: targetService.id,
+        newServiceName: targetService.name,
+        oldDepartmentId: ticket.department.id,
+        oldDepartmentName: ticket.department.name,
+        newDepartmentId: targetService.department.id,
+        newDepartmentName: targetService.department.name,
+        oldStatus: ticket.status,
+        newStatus,
+        note:
+          command.note?.trim() ||
+          `ارجاع تیکت به خدمت "${targetService.name}" (${targetService.department.name})`,
+      });
+
+      await this.eventPublisher.publish(EVENT_PATTERNS.TICKET_ASSIGNED, {
+        ticket: toTicketEventSnapshot(
+          updated,
+          targetService.name,
+          targetService.department,
+          targetService.activeSpecialistIds,
+        ),
+        oldAssigneeId: ticket.assignedToId,
+        oldAssigneeName,
+        newAssigneeId: null,
+        newAssigneeName: 'بدون تخصیص',
+        serviceChanged: true,
+        oldServiceId: ticket.serviceId,
+        newServiceId: targetService.id,
+        oldDepartmentId: ticket.department.id,
+        newDepartmentId: targetService.department.id,
+        responsibleSpecialistIds: targetService.activeSpecialistIds,
+        note: command.note,
+        actor: user,
+      });
+
+      return updated;
+    }
+
+    if (command.assignedToId === undefined) {
+      throw new TicketValidationError('لطفاً خدمت یا کارشناس مقصد را مشخص کنید');
     }
 
     let assigneeUser = null;
@@ -40,37 +124,26 @@ export class AssignTicketUseCase {
       }
     }
 
-    const userMap = await this.userDirectory.resolveUsersByIds([ticket.assignedToId]);
-    const oldAssigneeName =
-      (ticket.assignedToId && userMap.get(ticket.assignedToId)?.fullName) ||
-      'بدون تخصیص';
     const newAssigneeName = assigneeUser?.fullName || 'بدون تخصیص';
-
-    let targetDepartment = ticket.department;
-    if (command.departmentId) {
-      targetDepartment =
-        (await this.ticketRepository.findDepartmentById(command.departmentId)) ||
-        ticket.department;
-    }
-
     const newStatus =
       command.assignedToId && ticket.status === TicketStatus.NEW
         ? TicketStatus.ASSIGNED
-        : undefined;
+        : ticket.status;
 
     const updated = await this.ticketRepository.assignTicketWithHistory({
       ticketId,
       actorId: user.id,
       assignedToId: command.assignedToId,
-      departmentId: command.departmentId,
+      oldStatus: ticket.status,
       newStatus,
+      oldAssigneeId: ticket.assignedToId,
       oldAssigneeName,
       newAssigneeName,
       note: command.note || `ارجاع تیکت به ${newAssigneeName}`,
     });
 
     await this.eventPublisher.publish(EVENT_PATTERNS.TICKET_ASSIGNED, {
-      ticket: toTicketEventSnapshot(updated, ticket.service.name, targetDepartment),
+      ticket: toTicketEventSnapshot(updated, ticket.service.name, ticket.department),
       oldAssigneeId: ticket.assignedToId,
       oldAssigneeName,
       newAssigneeId: command.assignedToId,

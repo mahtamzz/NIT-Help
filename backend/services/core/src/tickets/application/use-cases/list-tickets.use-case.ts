@@ -14,6 +14,7 @@ export interface ListTicketsQuery {
   departmentId?: string;
   assignedToId?: string;
   requesterId?: string;
+  inboxMode?: 'all' | 'unassigned' | 'mine';
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
 }
@@ -31,7 +32,9 @@ export class ListTicketsUseCase {
 
     const scopedDepartmentId =
       query.departmentId &&
-      (user.role === UserRole.ADMIN || user.departmentId === query.departmentId)
+      (user.role === UserRole.ADMIN ||
+        user.role === UserRole.SPECIALIST ||
+        user.departmentId === query.departmentId)
         ? query.departmentId
         : undefined;
 
@@ -45,6 +48,7 @@ export class ListTicketsUseCase {
       scopeRole: user.role,
       scopeUserId: user.id,
       scopeDepartmentId: user.departmentId,
+      inboxMode: query.inboxMode,
       page,
       limit,
       search: query.search,
@@ -79,8 +83,8 @@ export class ListTicketsUseCase {
         requesterEmail: requester?.email ?? null,
         serviceId: t.serviceId,
         serviceName: t.service.name,
-        departmentId: t.departmentId,
-        departmentName: t.department.name,
+        departmentId: t.service.departmentId,
+        departmentName: t.service.department.name,
         assignedToId: t.assignedToId,
         assignedToName: assignee?.fullName || null,
         createdAt: t.createdAt.toISOString(),

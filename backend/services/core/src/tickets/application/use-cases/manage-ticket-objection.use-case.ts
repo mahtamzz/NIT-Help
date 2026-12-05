@@ -1,5 +1,5 @@
 import { EVENT_PATTERNS } from '@nit-help/microservice-common';
-import { ObjectionStatus } from '@nit-help/shared';
+import { ObjectionStatus, UserRole } from '@nit-help/shared';
 import { TicketNotFoundError } from '../../domain/ticket.errors';
 import { TicketPolicy } from '../../domain/ticket.policy';
 import { TicketActorContext } from '../../domain/ticket.types';
@@ -46,12 +46,17 @@ export class ManageTicketObjectionUseCase {
     user: TicketActorContext,
     command: { status: ObjectionStatus; resolutionNote: string },
   ) {
-    TicketPolicy.assertCanReviewObjection(user);
-
     const ticket = await this.ticketRepository.findTicketForMutation(ticketId);
     if (!ticket || !ticket.objection) {
       throw new TicketNotFoundError('اعتراضی برای این تیکت یافت نشد');
     }
+
+    const isResponsibleForService =
+      user.role === UserRole.SPECIALIST
+        ? await this.ticketRepository.isServiceSpecialist(ticket.serviceId, user.id)
+        : false;
+
+    TicketPolicy.assertCanReviewObjection(ticket, user, isResponsibleForService);
 
     const { objection, updatedTicket } =
       await this.ticketRepository.reviewObjectionWithHistory({

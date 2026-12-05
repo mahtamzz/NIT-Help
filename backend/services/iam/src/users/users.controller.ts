@@ -70,7 +70,6 @@ export class UsersController {
       fullName: string;
       nationalId: string;
       email?: string | null;
-      username?: string;
       password: string;
       role: UserRole;
       departmentId?: string | null;

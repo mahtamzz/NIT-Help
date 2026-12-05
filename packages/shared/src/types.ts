@@ -1,11 +1,10 @@
-import { UserRole, TicketStatus, TicketPriority, ObjectionStatus, NotificationType, AuditAction } from './enums';
+import { UserRole, TicketStatus, TicketPriority, ObjectionStatus, NotificationType, AuditAction, TicketHistoryAction } from './enums';
 
 export interface UserSummary {
   id: string;
   fullName: string;
   nationalId: string;
   email: string | null;
-  username?: string | null;
   emailPromptDismissed?: boolean;
   role: UserRole;
   isActive: boolean;
@@ -35,6 +34,14 @@ export interface ServiceCategorySummary {
   services?: ServiceSummary[];
 }
 
+export interface ServiceSpecialistSummary {
+  userId: string;
+  fullName: string;
+  email?: string | null;
+  role: UserRole;
+  isActive: boolean;
+}
+
 export interface ServiceSummary {
   id: string;
   name: string;
@@ -46,6 +53,7 @@ export interface ServiceSummary {
   defaultPriority: TicketPriority;
   targetResolutionHours: number;
   isActive: boolean;
+  specialists?: ServiceSpecialistSummary[];
 }
 
 export interface TicketAttachmentSummary {
@@ -78,9 +86,9 @@ export interface TicketHistorySummary {
   actorId: string;
   actorName: string;
   actorRole: UserRole;
-  action: string;
-  oldValue?: string | null;
-  newValue?: string | null;
+  action: TicketHistoryAction | string;
+  oldValue?: Record<string, any> | string | null;
+  newValue?: Record<string, any> | string | null;
   note?: string | null;
   createdAt: string;
 }

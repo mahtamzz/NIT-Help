@@ -30,8 +30,8 @@ describe('GatewayAuthGuard & RolesGuard', () => {
   it('authenticates request from Nginx auth_request when gateway secret matches', () => {
     const contextUser = {
       id: 'u-1',
-      email: 'student@nit.ac.ir',
-      username: 'student',
+      nationalId: '0010000008',
+      email: null,
       fullName: 'علی اکبری',
       role: UserRole.STUDENT,
       departmentId: null,
@@ -53,8 +53,8 @@ describe('GatewayAuthGuard & RolesGuard', () => {
   it('rejects spoofed x-user-context when gateway secret does not match', () => {
     const spoofedUser = {
       id: 'u-admin',
+      nationalId: '0010000001',
       email: 'admin@nit.ac.ir',
-      username: 'admin',
       fullName: 'Admin',
       role: UserRole.ADMIN,
       departmentId: null,
@@ -72,8 +72,8 @@ describe('GatewayAuthGuard & RolesGuard', () => {
     const token = jwt.sign(
       {
         sub: 'u-2',
+        nationalId: '0010000005',
         email: 'spec@nit.ac.ir',
-        username: 'it_spec',
         fullName: 'کارشناس',
         role: UserRole.SPECIALIST,
         departmentId: 'dept-1',

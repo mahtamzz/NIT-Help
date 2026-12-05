@@ -8,6 +8,7 @@ export function toTicketEventSnapshot(
   ticket: TicketEntity,
   serviceName: string,
   department: DepartmentSummaryEntity,
+  responsibleSpecialistIds?: string[],
 ): TicketEventSnapshot {
   return {
     id: ticket.id,
@@ -18,10 +19,11 @@ export function toTicketEventSnapshot(
     requesterId: ticket.requesterId,
     serviceId: ticket.serviceId,
     serviceName,
-    departmentId: ticket.departmentId,
+    departmentId: department?.id || '',
     departmentName: department?.name || '',
     departmentManagerId: department?.managerId || null,
     assignedToId: ticket.assignedToId || null,
+    responsibleSpecialistIds,
     createdAt: ticket.createdAt.toISOString(),
     updatedAt: ticket.updatedAt.toISOString(),
     resolvedAt: ticket.resolvedAt?.toISOString() || null,

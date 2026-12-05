@@ -1,20 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import {
   ObjectionStatus,
+  TicketHistoryAction,
   TicketPriority,
   TicketStatus,
   UserRole,
 } from '@nit-help/shared';
 import {
+  TicketHistoryAction as PrismaTicketHistoryAction,
   TicketPriority as PrismaTicketPriority,
   TicketStatus as PrismaTicketStatus,
-  UserRole as PrismaUserRole,
 } from '.prisma/core-client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   TicketListFilter,
   TicketRepositoryPort,
 } from '../../application/ports/ticket-repository.port';
+import { TicketConflictError } from '../../domain/ticket.errors';
 import {
   DepartmentSummaryEntity,
   ServiceSummaryEntity,
@@ -38,7 +40,6 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       description: row.description,
       requesterId: row.requesterId,
       serviceId: row.serviceId,
-      departmentId: row.departmentId,
       assignedToId: row.assignedToId,
       status: row.status as TicketStatus,
       priority: row.priority as TicketPriority,
@@ -50,24 +51,50 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
   }
 
   private toTicketWithRelations(row: any): TicketWithRelations {
+    const department: DepartmentSummaryEntity = row.service?.department || {
+      id: row.service?.departmentId || '',
+      name: '',
+      code: '',
+      managerId: null,
+    };
+
+    const responsibleSpecialistIds: string[] = Array.isArray(row.service?.specialists)
+      ? row.service.specialists
+          .filter((s: any) => s.isActive && s.user?.isActive !== false)
+          .map((s: any) => s.userId)
+      : [];
+
+    const firstObjection = Array.isArray(row.objections)
+      ? row.objections[0] ?? null
+      : row.objection ?? null;
+
     return {
       ...this.toTicketEntity(row),
       service: row.service
         ? {
             id: row.service.id,
             name: row.service.name,
+            departmentId: row.service.departmentId,
             category: row.service.category ?? null,
           }
-        : { id: row.serviceId, name: '' },
-      department: row.department,
+        : { id: row.serviceId, name: '', departmentId: '' },
+      department,
+      responsibleSpecialistIds,
       feedback: row.feedback ?? null,
-      objection: row.objection
+      objection: firstObjection
         ? {
-            ...row.objection,
-            status: row.objection.status as ObjectionStatus,
+            ...firstObjection,
+            status: firstObjection.status as ObjectionStatus,
           }
         : null,
-      history: row.history,
+      history: Array.isArray(row.history)
+        ? row.history.map((h: any) => ({
+            ...h,
+            action: h.action as TicketHistoryAction,
+            oldValue: (h.oldValue as Record<string, any> | null) ?? null,
+            newValue: (h.newValue as Record<string, any> | null) ?? null,
+          }))
+        : undefined,
     };
   }
 
@@ -76,7 +103,13 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
   ): Promise<ServiceSummaryEntity | null> {
     const service = await this.prisma.service.findUnique({
       where: { id: serviceId },
-      include: { department: true },
+      include: {
+        department: true,
+        specialists: {
+          where: { isActive: true, user: { isActive: true } },
+          select: { userId: true },
+        },
+      },
     });
     if (!service) return null;
     return {
@@ -86,7 +119,21 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       defaultPriority: service.defaultPriority as TicketPriority,
       isActive: service.isActive,
       department: service.department,
+      activeSpecialistIds: service.specialists.map((s) => s.userId),
     };
+  }
+
+  async isServiceSpecialist(serviceId: string, userId: string): Promise<boolean> {
+    const match = await this.prisma.serviceSpecialist.findFirst({
+      where: {
+        serviceId,
+        userId,
+        isActive: true,
+        user: { isActive: true },
+      },
+      select: { userId: true },
+    });
+    return Boolean(match);
   }
 
   async findLatestTicketNumberByPrefix(datePrefix: string): Promise<string | null> {
@@ -116,13 +163,20 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
           description: input.description,
           requesterId: input.requesterId,
           serviceId: input.serviceId,
-          departmentId: input.departmentId,
+          assignedToId: null,
           status: PrismaTicketStatus.NEW,
           priority: input.priority as unknown as PrismaTicketPriority,
         },
         include: {
-          service: true,
-          department: true,
+          service: {
+            include: {
+              department: true,
+              specialists: {
+                where: { isActive: true, user: { isActive: true } },
+                select: { userId: true, isActive: true, user: { select: { isActive: true } } },
+              },
+            },
+          },
         },
       });
 
@@ -139,8 +193,12 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         data: {
           ticketId: created.id,
           actorId: input.requesterId,
-          action: 'TICKET_CREATED',
-          newValue: PrismaTicketStatus.NEW,
+          action: PrismaTicketHistoryAction.CREATED,
+          newValue: {
+            status: TicketStatus.NEW,
+            serviceId: input.serviceId,
+            departmentId: input.departmentId,
+          },
           note: input.initialHistoryNote,
         },
       });
@@ -154,50 +212,74 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     items: TicketListRow[];
   }> {
     const skip = (filter.page - 1) * filter.limit;
-    const where: any = {};
+    const andConditions: any[] = [];
 
     if (
       filter.scopeRole === UserRole.STUDENT ||
       filter.scopeRole === UserRole.FACULTY
     ) {
-      where.requesterId = filter.scopeUserId;
+      andConditions.push({ requesterId: filter.scopeUserId });
     } else if (filter.scopeRole === UserRole.SPECIALIST) {
-      where.OR = [
-        { assignedToId: filter.scopeUserId },
-        { departmentId: filter.scopeDepartmentId },
-      ];
+      const unassignedInboxFilter = {
+        assignedToId: null,
+        service: {
+          specialists: {
+            some: {
+              userId: filter.scopeUserId,
+              isActive: true,
+              user: { isActive: true },
+            },
+          },
+        },
+      };
+
+      if (filter.inboxMode === 'unassigned') {
+        andConditions.push(unassignedInboxFilter);
+      } else if (filter.inboxMode === 'mine') {
+        andConditions.push({ assignedToId: filter.scopeUserId });
+      } else {
+        andConditions.push({
+          OR: [
+            { assignedToId: filter.scopeUserId },
+            unassignedInboxFilter,
+          ],
+        });
+      }
     } else if (
       filter.scopeRole === UserRole.MANAGER &&
       filter.scopeDepartmentId
     ) {
-      where.departmentId = filter.scopeDepartmentId;
+      andConditions.push({
+        service: { departmentId: filter.scopeDepartmentId },
+      });
     }
 
     if (filter.search) {
       const q = filter.search.trim();
-      const searchCondition = [
-        { ticketNumber: { contains: q, mode: 'insensitive' } },
-        { subject: { contains: q, mode: 'insensitive' } },
-        { description: { contains: q, mode: 'insensitive' } },
-      ];
-      if (where.OR) {
-        where.AND = [{ OR: where.OR }, { OR: searchCondition }];
-        delete where.OR;
-      } else {
-        where.OR = searchCondition;
-      }
+      andConditions.push({
+        OR: [
+          { ticketNumber: { contains: q, mode: 'insensitive' } },
+          { subject: { contains: q, mode: 'insensitive' } },
+          { description: { contains: q, mode: 'insensitive' } },
+        ],
+      });
     }
 
-    if (filter.status) where.status = filter.status;
-    if (filter.priority) where.priority = filter.priority;
-    if (filter.serviceId) where.serviceId = filter.serviceId;
-    if (filter.departmentId) where.departmentId = filter.departmentId;
+    if (filter.status) andConditions.push({ status: filter.status });
+    if (filter.priority) andConditions.push({ priority: filter.priority });
+    if (filter.serviceId) andConditions.push({ serviceId: filter.serviceId });
+    if (filter.departmentId) {
+      andConditions.push({ service: { departmentId: filter.departmentId } });
+    }
     if (filter.assignedToId) {
-      where.assignedToId =
-        filter.assignedToId === 'unassigned' ? null : filter.assignedToId;
+      andConditions.push({
+        assignedToId:
+          filter.assignedToId === 'unassigned' ? null : filter.assignedToId,
+      });
     }
-    if (filter.requesterId) where.requesterId = filter.requesterId;
+    if (filter.requesterId) andConditions.push({ requesterId: filter.requesterId });
 
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
     const orderBy: any = { [filter.sortBy]: filter.sortOrder };
 
     const [total, tickets] = await Promise.all([
@@ -208,10 +290,18 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         take: filter.limit,
         orderBy,
         include: {
-          service: { select: { id: true, name: true } },
-          department: { select: { id: true, name: true, code: true } },
+          service: {
+            select: {
+              id: true,
+              name: true,
+              departmentId: true,
+              department: {
+                select: { id: true, name: true, code: true, managerId: true },
+              },
+            },
+          },
           feedback: { select: { rating: true } },
-          objection: { select: { status: true } },
+          objections: { select: { status: true } },
           _count: { select: { messages: true } },
         },
       }),
@@ -222,10 +312,9 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       items: tickets.map((t) => ({
         ...this.toTicketEntity(t),
         service: t.service,
-        department: t.department,
         feedback: t.feedback,
-        objection: t.objection
-          ? { status: t.objection.status as ObjectionStatus }
+        objection: t.objections?.[0]
+          ? { status: t.objections[0].status as ObjectionStatus }
           : null,
         messagesCount: t._count.messages,
       })),
@@ -243,10 +332,18 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     const ticket = await this.prisma.ticket.findUnique({
       where: { id },
       include: {
-        service: { include: { category: true } },
-        department: true,
+        service: {
+          include: {
+            category: true,
+            department: true,
+            specialists: {
+              where: { isActive: true, user: { isActive: true } },
+              select: { userId: true, isActive: true, user: { select: { isActive: true } } },
+            },
+          },
+        },
         feedback: true,
-        objection: true,
+        objections: true,
         history: { orderBy: { createdAt: 'asc' } },
       },
     });
@@ -285,13 +382,70 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     const ticket = await this.prisma.ticket.findUnique({
       where: { id },
       include: {
-        service: true,
-        department: true,
+        service: {
+          include: {
+            department: true,
+            specialists: {
+              where: { isActive: true, user: { isActive: true } },
+              select: { userId: true, isActive: true, user: { select: { isActive: true } } },
+            },
+          },
+        },
         feedback: true,
-        objection: true,
+        objections: true,
       },
     });
     return ticket ? this.toTicketWithRelations(ticket) : null;
+  }
+
+  async claimTicketWithHistory(input: {
+    ticketId: string;
+    actorId: string;
+    oldStatus: TicketStatus;
+    newStatus: TicketStatus;
+    note: string;
+  }): Promise<TicketEntity> {
+    return this.prisma.$transaction(async (tx) => {
+      const claimResult = await tx.ticket.updateMany({
+        where: {
+          id: input.ticketId,
+          assignedToId: null,
+        },
+        data: {
+          assignedToId: input.actorId,
+          status: input.newStatus as unknown as PrismaTicketStatus,
+        },
+      });
+
+      if (claimResult.count === 0) {
+        throw new TicketConflictError(
+          'این تیکت هم‌زمان توسط کارشناس دیگری بر عهده گرفته شده است',
+        );
+      }
+
+      const updated = await tx.ticket.findUniqueOrThrow({
+        where: { id: input.ticketId },
+      });
+
+      await tx.ticketHistory.create({
+        data: {
+          ticketId: input.ticketId,
+          actorId: input.actorId,
+          action: PrismaTicketHistoryAction.STATUS_CHANGED,
+          oldValue: {
+            status: input.oldStatus,
+            assignedToId: null,
+          },
+          newValue: {
+            status: input.newStatus,
+            assignedToId: input.actorId,
+          },
+          note: input.note,
+        },
+      });
+
+      return this.toTicketEntity(updated);
+    });
   }
 
   async updateStatusWithHistory(input: {
@@ -299,11 +453,33 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     actorId: string;
     oldStatus: TicketStatus;
     newStatus: TicketStatus;
+    historyAction: TicketHistoryAction;
+    claimIfUnassignedForUserId?: string;
     resolvedAt?: Date;
     closedAt?: Date;
     note: string;
   }): Promise<TicketEntity> {
     return this.prisma.$transaction(async (tx) => {
+      if (input.claimIfUnassignedForUserId) {
+        const claimResult = await tx.ticket.updateMany({
+          where: {
+            id: input.ticketId,
+            OR: [
+              { assignedToId: null },
+              { assignedToId: input.claimIfUnassignedForUserId },
+            ],
+          },
+          data: {
+            assignedToId: input.claimIfUnassignedForUserId,
+          },
+        });
+        if (claimResult.count === 0) {
+          throw new TicketConflictError(
+            'این تیکت هم‌زمان توسط کارشناس دیگری بر عهده گرفته شده است',
+          );
+        }
+      }
+
       const data: any = { status: input.newStatus };
       if (input.resolvedAt) data.resolvedAt = input.resolvedAt;
       if (input.closedAt) data.closedAt = input.closedAt;
@@ -317,9 +493,9 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         data: {
           ticketId: input.ticketId,
           actorId: input.actorId,
-          action: 'STATUS_CHANGED',
-          oldValue: input.oldStatus,
-          newValue: input.newStatus,
+          action: input.historyAction as unknown as PrismaTicketHistoryAction,
+          oldValue: { status: input.oldStatus },
+          newValue: { status: input.newStatus },
           note: input.note,
         },
       });
@@ -335,33 +511,119 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     });
   }
 
-  async assignTicketWithHistory(input: {
+  async reassignTicketServiceWithHistory(input: {
     ticketId: string;
     actorId: string;
-    assignedToId: string | null;
-    departmentId?: string;
-    newStatus?: TicketStatus;
-    oldAssigneeName: string;
-    newAssigneeName: string;
+    oldServiceId: string;
+    oldServiceName: string;
+    newServiceId: string;
+    newServiceName: string;
+    oldDepartmentId: string;
+    oldDepartmentName: string;
+    newDepartmentId: string;
+    newDepartmentName: string;
+    oldStatus: TicketStatus;
+    newStatus: TicketStatus;
     note: string;
   }): Promise<TicketEntity> {
     return this.prisma.$transaction(async (tx) => {
-      const updateData: any = { assignedToId: input.assignedToId };
-      if (input.departmentId) updateData.departmentId = input.departmentId;
-      if (input.newStatus) updateData.status = input.newStatus;
-
       const updated = await tx.ticket.update({
         where: { id: input.ticketId },
-        data: updateData,
+        data: {
+          serviceId: input.newServiceId,
+          assignedToId: null,
+          status: input.newStatus as unknown as PrismaTicketStatus,
+        },
       });
 
       await tx.ticketHistory.create({
         data: {
           ticketId: input.ticketId,
           actorId: input.actorId,
-          action: 'TICKET_ASSIGNED',
-          oldValue: input.oldAssigneeName,
-          newValue: input.newAssigneeName,
+          action: PrismaTicketHistoryAction.SERVICE_CHANGED,
+          oldValue: {
+            serviceId: input.oldServiceId,
+            serviceName: input.oldServiceName,
+          },
+          newValue: {
+            serviceId: input.newServiceId,
+            serviceName: input.newServiceName,
+          },
+          note: input.note,
+        },
+      });
+
+      if (input.oldDepartmentId !== input.newDepartmentId) {
+        await tx.ticketHistory.create({
+          data: {
+            ticketId: input.ticketId,
+            actorId: input.actorId,
+            action: PrismaTicketHistoryAction.DEPARTMENT_CHANGED,
+            oldValue: {
+              departmentId: input.oldDepartmentId,
+              departmentName: input.oldDepartmentName,
+            },
+            newValue: {
+              departmentId: input.newDepartmentId,
+              departmentName: input.newDepartmentName,
+            },
+            note: input.note,
+          },
+        });
+      }
+
+      if (input.oldStatus !== input.newStatus) {
+        await tx.ticketHistory.create({
+          data: {
+            ticketId: input.ticketId,
+            actorId: input.actorId,
+            action: PrismaTicketHistoryAction.STATUS_CHANGED,
+            oldValue: { status: input.oldStatus },
+            newValue: { status: input.newStatus },
+            note: input.note,
+          },
+        });
+      }
+
+      return this.toTicketEntity(updated);
+    });
+  }
+
+  async assignTicketWithHistory(input: {
+    ticketId: string;
+    actorId: string;
+    assignedToId: string | null;
+    oldStatus: TicketStatus;
+    newStatus: TicketStatus;
+    oldAssigneeId: string | null;
+    oldAssigneeName: string;
+    newAssigneeName: string;
+    note: string;
+  }): Promise<TicketEntity> {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.ticket.update({
+        where: { id: input.ticketId },
+        data: {
+          assignedToId: input.assignedToId,
+          status: input.newStatus as unknown as PrismaTicketStatus,
+        },
+      });
+
+      await tx.ticketHistory.create({
+        data: {
+          ticketId: input.ticketId,
+          actorId: input.actorId,
+          action: PrismaTicketHistoryAction.STATUS_CHANGED,
+          oldValue: {
+            status: input.oldStatus,
+            assignedToId: input.oldAssigneeId,
+            assignedToName: input.oldAssigneeName,
+          },
+          newValue: {
+            status: input.newStatus,
+            assignedToId: input.assignedToId,
+            assignedToName: input.newAssigneeName,
+          },
           note: input.note,
         },
       });
@@ -375,13 +637,79 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     authorId: string;
     content: string;
     isInternal: boolean;
+    claimIfUnassignedForUserId?: string;
     transitionToInProgressFrom?: TicketStatus;
     transitionNote?: string;
   }): Promise<{
     message: TicketMessageEntity;
     updatedTicket: TicketWithRelations | null;
+    claimedByAuthor: boolean;
   }> {
     return this.prisma.$transaction(async (tx) => {
+      let claimedByAuthor = false;
+      let updatedTicket: TicketWithRelations | null = null;
+
+      if (input.claimIfUnassignedForUserId) {
+        const current = await tx.ticket.findUniqueOrThrow({
+          where: { id: input.ticketId },
+          select: { assignedToId: true, status: true },
+        });
+
+        if (current.assignedToId === null) {
+          const nextStatus =
+            current.status === PrismaTicketStatus.NEW ||
+            current.status === PrismaTicketStatus.ASSIGNED
+              ? PrismaTicketStatus.IN_PROGRESS
+              : current.status;
+
+          const claimRes = await tx.ticket.updateMany({
+            where: {
+              id: input.ticketId,
+              assignedToId: null,
+            },
+            data: {
+              assignedToId: input.claimIfUnassignedForUserId,
+              status: nextStatus,
+            },
+          });
+
+          if (claimRes.count === 0) {
+            throw new TicketConflictError(
+              'این تیکت هم‌زمان توسط کارشناس دیگری بر عهده گرفته شد',
+            );
+          }
+
+          claimedByAuthor = true;
+
+          await tx.ticketHistory.create({
+            data: {
+              ticketId: input.ticketId,
+              actorId: input.authorId,
+              action: PrismaTicketHistoryAction.STATUS_CHANGED,
+              oldValue: {
+                status: current.status,
+                assignedToId: null,
+              },
+              newValue: {
+                status: nextStatus,
+                assignedToId: input.claimIfUnassignedForUserId,
+              },
+              note: 'تیکت با ارسال اولین پاسخ به کارشناس اختصاص یافت',
+            },
+          });
+
+          const loaded = await tx.ticket.findUniqueOrThrow({
+            where: { id: input.ticketId },
+            include: { service: { include: { department: true } } },
+          });
+          updatedTicket = this.toTicketWithRelations(loaded);
+        } else if (current.assignedToId !== input.claimIfUnassignedForUserId) {
+          throw new TicketConflictError(
+            'این تیکت هم‌زمان توسط کارشناس دیگری بر عهده گرفته شد',
+          );
+        }
+      }
+
       const message = await tx.ticketMessage.create({
         data: {
           ticketId: input.ticketId,
@@ -391,12 +719,24 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         },
       });
 
-      let updatedTicket: TicketWithRelations | null = null;
+      await tx.ticketHistory.create({
+        data: {
+          ticketId: input.ticketId,
+          actorId: input.authorId,
+          action: PrismaTicketHistoryAction.MESSAGE_ADDED,
+          newValue: {
+            messageId: message.id,
+            isInternal: input.isInternal,
+          },
+          note: input.isInternal ? 'ثبت یادداشت داخلی همکاران' : 'ارسال پیام جدید',
+        },
+      });
+
       if (input.transitionToInProgressFrom) {
         const updated = await tx.ticket.update({
           where: { id: input.ticketId },
           data: { status: PrismaTicketStatus.IN_PROGRESS },
-          include: { service: true, department: true },
+          include: { service: { include: { department: true } } },
         });
         updatedTicket = this.toTicketWithRelations(updated);
 
@@ -404,15 +744,15 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
           data: {
             ticketId: input.ticketId,
             actorId: input.authorId,
-            action: 'STATUS_CHANGED',
-            oldValue: input.transitionToInProgressFrom,
-            newValue: PrismaTicketStatus.IN_PROGRESS,
+            action: PrismaTicketHistoryAction.STATUS_CHANGED,
+            oldValue: { status: input.transitionToInProgressFrom },
+            newValue: { status: PrismaTicketStatus.IN_PROGRESS },
             note: input.transitionNote,
           },
         });
       }
 
-      return { message, updatedTicket };
+      return { message, updatedTicket, claimedByAuthor };
     });
   }
 
@@ -451,7 +791,11 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         data: {
           ticketId: input.ticketId,
           actorId: input.requesterId,
-          action: 'OBJECTION_SUBMITTED',
+          action: PrismaTicketHistoryAction.STATUS_CHANGED,
+          newValue: {
+            objectionId: objection.id,
+            objectionStatus: ObjectionStatus.PENDING,
+          },
           note: input.historyNote,
         },
       });
@@ -474,6 +818,11 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     updatedTicket: TicketWithRelations | null;
   }> {
     return this.prisma.$transaction(async (tx) => {
+      const currentTicket = await tx.ticket.findUniqueOrThrow({
+        where: { id: input.ticketId },
+        select: { status: true },
+      });
+
       const objection = await tx.ticketObjection.update({
         where: { ticketId: input.ticketId },
         data: {
@@ -487,7 +836,7 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         const updated = await tx.ticket.update({
           where: { id: input.ticketId },
           data: { status: PrismaTicketStatus.IN_PROGRESS },
-          include: { service: true, department: true },
+          include: { service: { include: { department: true } } },
         });
         updatedTicket = this.toTicketWithRelations(updated);
       }
@@ -496,8 +845,13 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         data: {
           ticketId: input.ticketId,
           actorId: input.actorId,
-          action: 'OBJECTION_REVIEWED',
-          newValue: input.status,
+          action: input.reopenTicket
+            ? PrismaTicketHistoryAction.REOPENED
+            : PrismaTicketHistoryAction.STATUS_CHANGED,
+          oldValue: input.reopenTicket ? { status: currentTicket.status } : undefined,
+          newValue: input.reopenTicket
+            ? { status: TicketStatus.IN_PROGRESS, objectionStatus: input.status }
+            : { objectionStatus: input.status },
           note: input.resolutionNote,
         },
       });
@@ -518,8 +872,17 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       select: {
         id: true,
         requesterId: true,
-        departmentId: true,
+        serviceId: true,
         assignedToId: true,
+        service: {
+          select: {
+            departmentId: true,
+            specialists: {
+              where: { isActive: true, user: { isActive: true } },
+              select: { userId: true },
+            },
+          },
+        },
       },
     });
 
@@ -540,8 +903,10 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       exists: true,
       ticketId: ticket.id,
       requesterId: ticket.requesterId,
-      departmentId: ticket.departmentId,
+      departmentId: ticket.service.departmentId,
+      serviceId: ticket.serviceId,
       assignedToId: ticket.assignedToId,
+      responsibleSpecialistIds: ticket.service.specialists.map((s) => s.userId),
       messageIsInternal,
     };
   }
@@ -558,7 +923,12 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       }),
       this.prisma.ticket.findMany({
         include: {
-          department: { select: { name: true } },
+          service: {
+            select: {
+              departmentId: true,
+              department: { select: { name: true } },
+            },
+          },
         },
       }),
     ]);
@@ -573,8 +943,8 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       tickets: tickets.map((t) => ({
         ticketId: t.id,
         ticketNumber: t.ticketNumber,
-        departmentId: t.departmentId,
-        departmentName: t.department.name,
+        departmentId: t.service.departmentId,
+        departmentName: t.service.department.name,
         serviceId: t.serviceId,
         assignedToId: t.assignedToId,
         status: t.status as TicketStatus,

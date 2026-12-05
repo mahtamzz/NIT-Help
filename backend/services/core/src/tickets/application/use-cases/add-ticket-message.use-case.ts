@@ -1,5 +1,5 @@
 import { EVENT_PATTERNS } from '@nit-help/microservice-common';
-import { TicketStatus } from '@nit-help/shared';
+import { TicketStatus, UserRole } from '@nit-help/shared';
 import { TicketNotFoundError } from '../../domain/ticket.errors';
 import { TicketPolicy } from '../../domain/ticket.policy';
 import { TicketActorContext } from '../../domain/ticket.types';
@@ -23,14 +23,25 @@ export class AddTicketMessageUseCase {
       throw new TicketNotFoundError('تیکت یافت نشد');
     }
 
+    const isResponsibleForService =
+      user.role === UserRole.SPECIALIST
+        ? await this.ticketRepository.isServiceSpecialist(ticket.serviceId, user.id)
+        : false;
+
     const { isRequester, isInternal } = TicketPolicy.resolveMessageCreation(
       ticket,
       user,
       command.isInternal,
+      isResponsibleForService,
     );
 
     const shouldTransition =
       isRequester && ticket.status === TicketStatus.WAITING_FOR_REQUESTER;
+
+    const claimIfUnassignedForUserId =
+      user.role === UserRole.SPECIALIST && ticket.assignedToId === null
+        ? user.id
+        : undefined;
 
     const { message, updatedTicket } =
       await this.ticketRepository.addMessageWithOptionalTransition({
@@ -38,6 +49,7 @@ export class AddTicketMessageUseCase {
         authorId: user.id,
         content: command.content.trim(),
         isInternal,
+        claimIfUnassignedForUserId,
         transitionToInProgressFrom: shouldTransition
           ? TicketStatus.WAITING_FOR_REQUESTER
           : undefined,

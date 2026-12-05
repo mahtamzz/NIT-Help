@@ -1,5 +1,6 @@
 import {
   ObjectionStatus,
+  TicketHistoryAction,
   TicketPriority,
   TicketStatus,
   UserRole,
@@ -12,7 +13,6 @@ export interface TicketEntity {
   description: string;
   requesterId: string;
   serviceId: string;
-  departmentId: string;
   assignedToId: string | null;
   status: TicketStatus;
   priority: TicketPriority;
@@ -36,6 +36,7 @@ export interface ServiceSummaryEntity {
   defaultPriority: TicketPriority;
   isActive: boolean;
   department: DepartmentSummaryEntity;
+  activeSpecialistIds: string[];
 }
 
 export interface TicketMessageEntity {
@@ -51,9 +52,9 @@ export interface TicketHistoryEntity {
   id: string;
   ticketId: string;
   actorId: string;
-  action: string;
-  oldValue: string | null;
-  newValue: string | null;
+  action: TicketHistoryAction;
+  oldValue: Record<string, any> | null;
+  newValue: Record<string, any> | null;
   note: string | null;
   createdAt: Date;
 }
@@ -82,17 +83,23 @@ export interface TicketWithRelations extends TicketEntity {
   service: {
     id: string;
     name: string;
+    departmentId: string;
     category?: { id: string; name: string } | null;
   };
   department: DepartmentSummaryEntity;
+  responsibleSpecialistIds?: string[];
   feedback?: TicketFeedbackEntity | null;
   objection?: TicketObjectionEntity | null;
   history?: TicketHistoryEntity[];
 }
 
 export interface TicketListRow extends TicketEntity {
-  service: { id: string; name: string };
-  department: { id: string; name: string; code: string };
+  service: {
+    id: string;
+    name: string;
+    departmentId: string;
+    department: DepartmentSummaryEntity;
+  };
   feedback: { rating: number } | null;
   objection: { status: ObjectionStatus } | null;
   messagesCount: number;
@@ -113,7 +120,6 @@ export interface TicketActorContext {
   id: string;
   nationalId?: string;
   email: string | null;
-  username?: string | null;
   fullName: string;
   role: UserRole;
   departmentId: string | null;
@@ -125,7 +131,6 @@ export interface DirectoryUserRecord {
   fullName: string;
   nationalId?: string | null;
   email: string | null;
-  username?: string | null;
   role: UserRole;
   departmentId: string | null;
   isActive: boolean;

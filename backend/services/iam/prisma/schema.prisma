@@ -21,7 +21,6 @@ model User {
   fullName             String
   nationalId           String   @unique
   email                String?  @unique
-  username             String?  @unique
   passwordHash         String
   emailPromptDismissed Boolean  @default(false)
   isActive             Boolean  @default(true)

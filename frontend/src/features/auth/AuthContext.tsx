@@ -6,7 +6,6 @@ export interface AuthUser {
   id: string;
   nationalId: string;
   email: string | null;
-  username?: string | null;
   emailPromptDismissed?: boolean;
   fullName: string;
   role: UserRole;

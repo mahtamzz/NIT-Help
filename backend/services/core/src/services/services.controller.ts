@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser, CurrentUser, Roles } from '@nit-help/microservice-common';
 import { UserRole } from '@nit-help/shared';
@@ -58,6 +58,23 @@ export class ServicesController {
     return this.servicesService.getServiceById(id);
   }
 
+  @Get(':id/specialists')
+  @ApiOperation({ summary: 'فهرست کارشناسان مسئول یک خدمت' })
+  async getServiceSpecialists(@Param('id') id: string) {
+    return this.servicesService.getServiceSpecialists(id);
+  }
+
+  @Put(':id/specialists')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @ApiOperation({ summary: 'تنظیم کارشناسان مسئول خدمت (حداقل یک کارشناس فعال برای خدمات فعال)' })
+  async updateServiceSpecialists(
+    @Param('id') id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() body: { specialistIds: string[] },
+  ) {
+    return this.servicesService.updateServiceSpecialists(id, body.specialistIds || [], actor);
+  }
+
   @Post()
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'ایجاد خدمت جدید (فقط مدیر سیستم)' })
@@ -71,6 +88,8 @@ export class ServicesController {
       departmentId: string;
       defaultPriority?: TicketPriority;
       targetResolutionHours?: number;
+      isActive?: boolean;
+      specialistIds?: string[];
     },
   ) {
     return this.servicesService.createService(body, actor);
@@ -91,6 +110,7 @@ export class ServicesController {
       defaultPriority?: TicketPriority;
       targetResolutionHours?: number;
       isActive?: boolean;
+      specialistIds?: string[];
     },
   ) {
     return this.servicesService.updateService(id, body, actor);

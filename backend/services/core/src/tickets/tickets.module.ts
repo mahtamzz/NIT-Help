@@ -17,6 +17,7 @@ import {
 } from './application/ports/user-directory.port';
 import { AddTicketMessageUseCase } from './application/use-cases/add-ticket-message.use-case';
 import { AssignTicketUseCase } from './application/use-cases/assign-ticket.use-case';
+import { ClaimTicketUseCase } from './application/use-cases/claim-ticket.use-case';
 import { CreateTicketUseCase } from './application/use-cases/create-ticket.use-case';
 import { GetTicketDetailUseCase } from './application/use-cases/get-ticket-detail.use-case';
 import { ListTicketsUseCase } from './application/use-cases/list-tickets.use-case';
@@ -70,6 +71,14 @@ import { TicketsController } from './presentation/tickets.controller';
         USER_DIRECTORY_PORT,
         TICKET_ATTACHMENTS_PORT,
       ],
+    },
+    {
+      provide: ClaimTicketUseCase,
+      useFactory: (
+        repo: TicketRepositoryPort,
+        events: TicketEventPublisherPort,
+      ) => new ClaimTicketUseCase(repo, events),
+      inject: [TICKET_REPOSITORY, TICKET_EVENT_PUBLISHER],
     },
     {
       provide: UpdateTicketStatusUseCase,

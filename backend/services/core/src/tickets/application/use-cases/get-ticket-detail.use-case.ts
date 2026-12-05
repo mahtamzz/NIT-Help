@@ -26,7 +26,12 @@ export class GetTicketDetailUseCase {
     }
 
     const { ticket, messages, internalMessageIds } = result;
-    TicketPolicy.assertCanViewTicket(ticket, user);
+    const isResponsibleForService =
+      user.role === UserRole.SPECIALIST
+        ? await this.ticketRepository.isServiceSpecialist(ticket.serviceId, user.id)
+        : false;
+
+    TicketPolicy.assertCanViewTicket(ticket, user, isResponsibleForService);
 
     const rawAttachments = await this.attachmentsPort.getTicketAttachments(ticketId);
     const visibleAttachments = TicketPolicy.filterVisibleAttachments(
@@ -73,10 +78,9 @@ export class GetTicketDetailUseCase {
       requesterId: ticket.requesterId,
       requesterName: requester?.fullName || 'کاربر سامانه',
       requesterEmail: requester?.email ?? null,
-      requesterUsername: requester?.username || '',
       serviceId: ticket.serviceId,
       serviceName: ticket.service.name,
-      departmentId: ticket.departmentId,
+      departmentId: ticket.department.id,
       departmentName: ticket.department.name,
       assignedToId: ticket.assignedToId,
       assignedToName: assignee?.fullName || null,

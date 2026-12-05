@@ -1,5 +1,5 @@
 import { EVENT_PATTERNS } from '@nit-help/microservice-common';
-import { TicketStatus } from '@nit-help/shared';
+import { TicketHistoryAction, TicketStatus, UserRole } from '@nit-help/shared';
 import { TicketNotFoundError } from '../../domain/ticket.errors';
 import { TicketPolicy } from '../../domain/ticket.policy';
 import { TicketActorContext } from '../../domain/ticket.types';
@@ -13,6 +13,25 @@ export class UpdateTicketStatusUseCase {
     private readonly eventPublisher: TicketEventPublisherPort,
   ) {}
 
+  private resolveHistoryAction(
+    oldStatus: TicketStatus,
+    newStatus: TicketStatus,
+  ): TicketHistoryAction {
+    if (newStatus === TicketStatus.RESOLVED) {
+      return TicketHistoryAction.RESOLVED;
+    }
+    if (newStatus === TicketStatus.CLOSED) {
+      return TicketHistoryAction.CLOSED;
+    }
+    if (
+      (oldStatus === TicketStatus.RESOLVED || oldStatus === TicketStatus.CLOSED) &&
+      (newStatus === TicketStatus.IN_PROGRESS || newStatus === TicketStatus.NEW)
+    ) {
+      return TicketHistoryAction.REOPENED;
+    }
+    return TicketHistoryAction.STATUS_CHANGED;
+  }
+
   async execute(
     ticketId: string,
     user: TicketActorContext,
@@ -23,7 +42,17 @@ export class UpdateTicketStatusUseCase {
       throw new TicketNotFoundError('تیکت مورد نظر یافت نشد');
     }
 
-    TicketPolicy.assertCanUpdateStatus(ticket, user, command.status);
+    const isResponsibleForService =
+      user.role === UserRole.SPECIALIST
+        ? await this.ticketRepository.isServiceSpecialist(ticket.serviceId, user.id)
+        : false;
+
+    TicketPolicy.assertCanUpdateStatus(
+      ticket,
+      user,
+      command.status,
+      isResponsibleForService,
+    );
 
     const oldStatus = ticket.status;
     const newStatus = command.status;
@@ -32,11 +61,18 @@ export class UpdateTicketStatusUseCase {
       return ticket;
     }
 
+    const claimIfUnassignedForUserId =
+      user.role === UserRole.SPECIALIST && ticket.assignedToId === null
+        ? user.id
+        : undefined;
+
     const updated = await this.ticketRepository.updateStatusWithHistory({
       ticketId,
       actorId: user.id,
       oldStatus,
       newStatus,
+      historyAction: this.resolveHistoryAction(oldStatus, newStatus),
+      claimIfUnassignedForUserId,
       resolvedAt: newStatus === TicketStatus.RESOLVED ? new Date() : undefined,
       closedAt: newStatus === TicketStatus.CLOSED ? new Date() : undefined,
       note: command.note || `تغییر وضعیت تیکت از ${oldStatus} به ${newStatus}`,

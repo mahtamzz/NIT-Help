@@ -10,7 +10,6 @@ export interface ResolvedUser {
   fullName: string;
   nationalId?: string | null;
   email: string | null;
-  username?: string | null;
   role: UserRole;
   departmentId: string | null;
   isActive: boolean;
@@ -59,7 +58,6 @@ export class UserDirectoryService {
           fullName: u.fullName,
           nationalId: u.nationalId ?? null,
           email: u.email ?? null,
-          username: u.username ?? null,
           role: u.role as UserRole,
           departmentId: u.departmentId ?? null,
           isActive: u.isActive ?? true,
@@ -101,7 +99,6 @@ export class UserDirectoryService {
           fullName: fetched.fullName,
           nationalId: fetched.nationalId ?? null,
           email: fetched.email ?? null,
-          username: fetched.username ?? null,
           role: fetched.role as UserRole,
           departmentId: fetched.departmentId ?? null,
           isActive: fetched.isActive ?? true,

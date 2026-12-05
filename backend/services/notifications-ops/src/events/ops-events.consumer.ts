@@ -84,7 +84,7 @@ export class OpsEventsConsumer implements OnModuleInit {
     if (!actor?.id) return;
     await this.auditService.logAction({
       actorId: actor.id,
-      actorName: actor.fullName || actor.username || 'کاربر سیستم',
+      actorName: actor.fullName || actor.nationalId || 'کاربر سیستم',
       actorEmail: actor.email || '',
       actorRole: (actor.role as UserRole) || UserRole.ADMIN,
       action,
@@ -113,7 +113,25 @@ export class OpsEventsConsumer implements OnModuleInit {
         const ticket: TicketEventSnapshot = p.ticket;
         await this.upsertTicketProjection(ticket);
 
-        if (ticket.departmentManagerId) {
+        const notifiedStaff = new Set<string>();
+
+        if (Array.isArray(ticket.responsibleSpecialistIds)) {
+          for (const specialistId of ticket.responsibleSpecialistIds) {
+            if (!specialistId || specialistId === p.actor?.id || notifiedStaff.has(specialistId)) {
+              continue;
+            }
+            notifiedStaff.add(specialistId);
+            await this.notificationsService.createNotification({
+              recipientId: specialistId,
+              ticketId: ticket.id,
+              type: NotificationType.TICKET_CREATED,
+              title: 'تیکت جدید در کارتابل خدمت',
+              message: `تیکت جدید ${ticket.ticketNumber} با موضوع "${ticket.subject}" برای خدمت "${ticket.serviceName}" ثبت شد.`,
+            });
+          }
+        }
+
+        if (ticket.departmentManagerId && !notifiedStaff.has(ticket.departmentManagerId)) {
           await this.notificationsService.createNotification({
             recipientId: ticket.departmentManagerId,
             ticketId: ticket.id,
@@ -170,7 +188,18 @@ export class OpsEventsConsumer implements OnModuleInit {
         const ticket: TicketEventSnapshot = p.ticket;
         await this.upsertTicketProjection(ticket);
 
-        if (p.newAssigneeId && p.newAssigneeId !== p.actor?.id) {
+        if (p.serviceChanged && Array.isArray(p.responsibleSpecialistIds)) {
+          for (const specialistId of p.responsibleSpecialistIds) {
+            if (!specialistId || specialistId === p.actor?.id) continue;
+            await this.notificationsService.createNotification({
+              recipientId: specialistId,
+              ticketId: ticket.id,
+              type: NotificationType.TICKET_REASSIGNED,
+              title: 'ارجاع تیکت به خدمت شما',
+              message: `تیکت ${ticket.ticketNumber} با موضوع "${ticket.subject}" به خدمت "${ticket.serviceName}" ارجاع داده شد.`,
+            });
+          }
+        } else if (p.newAssigneeId && p.newAssigneeId !== p.actor?.id) {
           await this.notificationsService.createNotification({
             recipientId: p.newAssigneeId,
             ticketId: ticket.id,
@@ -183,6 +212,8 @@ export class OpsEventsConsumer implements OnModuleInit {
         await this.recordAudit(p.actor, 'TICKET_ASSIGNMENT', 'Ticket', ticket.id, {
           oldAssigneeId: p.oldAssigneeId,
           newAssigneeId: p.newAssigneeId,
+          oldServiceId: p.oldServiceId,
+          newServiceId: p.newServiceId,
         });
         break;
       }

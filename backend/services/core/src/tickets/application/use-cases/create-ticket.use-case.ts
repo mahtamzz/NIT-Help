@@ -29,6 +29,12 @@ export class CreateTicketUseCase {
       throw new TicketValidationError('خدمت انتخابی معتبر نیست یا غیرفعال شده است');
     }
 
+    if (!service.activeSpecialistIds || service.activeSpecialistIds.length === 0) {
+      throw new TicketValidationError(
+        'برای این خدمت کارشناس مسئول فعالی تعریف نشده است',
+      );
+    }
+
     const datePrefix = TicketPolicy.formatDatePrefix();
     const latestNumber =
       await this.ticketRepository.findLatestTicketNumberByPrefix(datePrefix);
@@ -48,7 +54,12 @@ export class CreateTicketUseCase {
     });
 
     await this.eventPublisher.publish(EVENT_PATTERNS.TICKET_CREATED, {
-      ticket: toTicketEventSnapshot(ticket, service.name, service.department),
+      ticket: toTicketEventSnapshot(
+        ticket,
+        service.name,
+        service.department,
+        service.activeSpecialistIds,
+      ),
       actor: requester,
     });
 

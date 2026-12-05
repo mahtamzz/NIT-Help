@@ -10,3 +10,5 @@ export class TicketNotFoundError extends TicketDomainError {}
 export class TicketForbiddenError extends TicketDomainError {}
 
 export class TicketValidationError extends TicketDomainError {}
+
+export class TicketConflictError extends TicketDomainError {}

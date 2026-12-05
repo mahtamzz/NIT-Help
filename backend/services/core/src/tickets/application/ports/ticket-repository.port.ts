@@ -1,5 +1,6 @@
 import {
   ObjectionStatus,
+  TicketHistoryAction,
   TicketPriority,
   TicketStatus,
   UserRole,
@@ -21,6 +22,7 @@ export interface TicketListFilter {
   scopeRole: UserRole;
   scopeUserId: string;
   scopeDepartmentId: string | null;
+  inboxMode?: 'all' | 'unassigned' | 'mine';
   page: number;
   limit: number;
   search?: string;
@@ -36,6 +38,8 @@ export interface TicketListFilter {
 
 export interface TicketRepositoryPort {
   findActiveServiceWithDepartment(serviceId: string): Promise<ServiceSummaryEntity | null>;
+
+  isServiceSpecialist(serviceId: string, userId: string): Promise<boolean>;
 
   findLatestTicketNumberByPrefix(datePrefix: string): Promise<string | null>;
 
@@ -66,11 +70,21 @@ export interface TicketRepositoryPort {
 
   findTicketForMutation(id: string): Promise<TicketWithRelations | null>;
 
+  claimTicketWithHistory(input: {
+    ticketId: string;
+    actorId: string;
+    oldStatus: TicketStatus;
+    newStatus: TicketStatus;
+    note: string;
+  }): Promise<TicketEntity>;
+
   updateStatusWithHistory(input: {
     ticketId: string;
     actorId: string;
     oldStatus: TicketStatus;
     newStatus: TicketStatus;
+    historyAction: TicketHistoryAction;
+    claimIfUnassignedForUserId?: string;
     resolvedAt?: Date;
     closedAt?: Date;
     note: string;
@@ -78,12 +92,29 @@ export interface TicketRepositoryPort {
 
   findDepartmentById(id: string): Promise<DepartmentSummaryEntity | null>;
 
+  reassignTicketServiceWithHistory(input: {
+    ticketId: string;
+    actorId: string;
+    oldServiceId: string;
+    oldServiceName: string;
+    newServiceId: string;
+    newServiceName: string;
+    oldDepartmentId: string;
+    oldDepartmentName: string;
+    newDepartmentId: string;
+    newDepartmentName: string;
+    oldStatus: TicketStatus;
+    newStatus: TicketStatus;
+    note: string;
+  }): Promise<TicketEntity>;
+
   assignTicketWithHistory(input: {
     ticketId: string;
     actorId: string;
     assignedToId: string | null;
-    departmentId?: string;
-    newStatus?: TicketStatus;
+    oldStatus: TicketStatus;
+    newStatus: TicketStatus;
+    oldAssigneeId: string | null;
     oldAssigneeName: string;
     newAssigneeName: string;
     note: string;
@@ -94,11 +125,13 @@ export interface TicketRepositoryPort {
     authorId: string;
     content: string;
     isInternal: boolean;
+    claimIfUnassignedForUserId?: string;
     transitionToInProgressFrom?: TicketStatus;
     transitionNote?: string;
   }): Promise<{
     message: TicketMessageEntity;
     updatedTicket: TicketWithRelations | null;
+    claimedByAuthor: boolean;
   }>;
 
   createFeedback(input: {
@@ -134,7 +167,9 @@ export interface TicketRepositoryPort {
     ticketId: string;
     requesterId?: string;
     departmentId?: string;
+    serviceId?: string;
     assignedToId?: string | null;
+    responsibleSpecialistIds?: string[];
     messageIsInternal?: boolean;
   }>;
 

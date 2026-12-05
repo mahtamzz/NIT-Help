@@ -76,6 +76,7 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
           departmentName: 'فاوا',
           departmentManagerId: 'mgr-1',
           assignedToId: null,
+          responsibleSpecialistIds: ['spec-1', 'spec-2'],
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           resolvedAt: null,
@@ -83,8 +84,8 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
         },
         actor: {
           id: 'stu-1',
-          email: 'student@nit.ac.ir',
-          username: 'student',
+          nationalId: '0010000008',
+          email: null,
           fullName: 'علی اکبری',
           role: UserRole.STUDENT,
           departmentId: null,
@@ -93,7 +94,7 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
     });
 
     expect(mockPrisma.ticketAnalytics.upsert).toHaveBeenCalledTimes(1);
-    expect(mockNotifications.createNotification).toHaveBeenCalledTimes(2);
+    expect(mockNotifications.createNotification).toHaveBeenCalledTimes(4);
     expect(mockAudit.logAction).toHaveBeenCalledTimes(1);
     expect(mockPrisma.processedEvent.create).toHaveBeenCalledWith({
       data: { eventId: 'evt-1', eventType: EVENT_PATTERNS.TICKET_CREATED },
@@ -144,8 +145,8 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
         isInternal: true,
         actor: {
           id: 'spec-1',
+          nationalId: '0010000005',
           email: 'spec@nit.ac.ir',
-          username: 'it_spec',
           fullName: 'کارشناس',
           role: UserRole.SPECIALIST,
           departmentId: 'dept-1',

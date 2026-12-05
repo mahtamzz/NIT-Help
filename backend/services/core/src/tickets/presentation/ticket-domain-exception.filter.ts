@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus } from '@nestjs/common';
 import { Response } from 'express';
 import {
+  TicketConflictError,
   TicketDomainError,
   TicketForbiddenError,
   TicketNotFoundError,
@@ -22,6 +23,9 @@ export class TicketDomainExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof TicketForbiddenError) {
       statusCode = HttpStatus.FORBIDDEN;
       error = 'Forbidden';
+    } else if (exception instanceof TicketConflictError) {
+      statusCode = HttpStatus.CONFLICT;
+      error = 'Conflict';
     } else if (exception instanceof TicketValidationError) {
       statusCode = HttpStatus.BAD_REQUEST;
       error = 'Bad Request';
