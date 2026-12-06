@@ -245,10 +245,10 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
           ],
         });
       }
-    } else if (
-      filter.scopeRole === UserRole.MANAGER &&
-      filter.scopeDepartmentId
-    ) {
+    } else if (filter.scopeRole === UserRole.MANAGER) {
+      if (!filter.scopeDepartmentId) {
+        return { total: 0, items: [] };
+      }
       andConditions.push({
         service: { departmentId: filter.scopeDepartmentId },
       });
@@ -279,8 +279,20 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
     }
     if (filter.requesterId) andConditions.push({ requesterId: filter.requesterId });
 
+    const ALLOWED_SORT_FIELDS = new Set([
+      'createdAt',
+      'updatedAt',
+      'ticketNumber',
+      'priority',
+      'status',
+    ]);
+    const safeSortBy = ALLOWED_SORT_FIELDS.has(filter.sortBy)
+      ? filter.sortBy
+      : 'createdAt';
+    const safeSortOrder = filter.sortOrder === 'asc' ? 'asc' : 'desc';
+
     const where = andConditions.length > 0 ? { AND: andConditions } : {};
-    const orderBy: any = { [filter.sortBy]: filter.sortOrder };
+    const orderBy: any = { [safeSortBy]: safeSortOrder };
 
     const [total, tickets] = await Promise.all([
       this.prisma.ticket.count({ where }),
@@ -890,13 +902,21 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       return { exists: false, ticketId };
     }
 
+    let messageExists = false;
+    let messageBelongsToTicket = false;
+    let messageAuthorId: string | undefined;
     let messageIsInternal = false;
     if (messageId) {
       const msg = await this.prisma.ticketMessage.findUnique({
         where: { id: messageId },
-        select: { isInternal: true },
+        select: { ticketId: true, authorId: true, isInternal: true },
       });
-      messageIsInternal = Boolean(msg?.isInternal);
+      if (msg) {
+        messageExists = true;
+        messageBelongsToTicket = msg.ticketId === ticket.id;
+        messageAuthorId = msg.authorId;
+        messageIsInternal = Boolean(msg.isInternal);
+      }
     }
 
     return {
@@ -907,6 +927,9 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       serviceId: ticket.serviceId,
       assignedToId: ticket.assignedToId,
       responsibleSpecialistIds: ticket.service.specialists.map((s) => s.userId),
+      messageExists,
+      messageBelongsToTicket,
+      messageAuthorId,
       messageIsInternal,
     };
   }

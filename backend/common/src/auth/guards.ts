@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { timingSafeEqual } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { UserRole } from '@nit-help/shared';
 import {
@@ -37,7 +38,11 @@ export class GatewayAuthGuard implements CanActivate {
       process.env.GATEWAY_INTERNAL_SECRET || DEFAULT_GATEWAY_SECRET;
     const encodedContext = this.readHeader(request.headers, GATEWAY_HEADERS.USER_CONTEXT);
 
-    if (gatewaySecretHeader && gatewaySecretHeader === expectedGatewaySecret && encodedContext) {
+    if (
+      gatewaySecretHeader &&
+      this.safeCompareSecrets(gatewaySecretHeader, expectedGatewaySecret) &&
+      encodedContext
+    ) {
       const user = decodeUserContext(encodedContext);
       if (user) {
         request.user = user;
@@ -55,26 +60,42 @@ export class GatewayAuthGuard implements CanActivate {
           process.env.JWT_ACCESS_SECRET || DEFAULT_JWT_ACCESS_SECRET,
         ) as Record<string, any>;
 
+        if (
+          !payload?.sub ||
+          typeof payload.sub !== 'string' ||
+          !payload?.role ||
+          !Object.values(UserRole).includes(payload.role)
+        ) {
+          throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
+        }
+
         const user: AuthenticatedUser = {
           id: payload.sub,
-          nationalId: payload.nationalId,
-          email: payload.email ?? null,
-          fullName: payload.fullName || payload.nationalId,
+          nationalId: typeof payload.nationalId === 'string' ? payload.nationalId : undefined,
+          email: typeof payload.email === 'string' ? payload.email : null,
+          fullName: typeof payload.fullName === 'string' ? payload.fullName : String(payload.nationalId || ''),
           role: payload.role as UserRole,
-          departmentId: payload.departmentId ?? null,
-          departmentName: payload.departmentName ?? null,
-          emailPromptDismissed: payload.emailPromptDismissed ?? false,
+          departmentId: typeof payload.departmentId === 'string' ? payload.departmentId : null,
+          departmentName: typeof payload.departmentName === 'string' ? payload.departmentName : null,
+          emailPromptDismissed: Boolean(payload.emailPromptDismissed),
         };
-        if (user.id && user.role) {
-          request.user = user;
-          return true;
-        }
+        request.user = user;
+        return true;
       } catch {
         throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
       }
     }
 
     throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
+  }
+
+  private safeCompareSecrets(provided: string, expected: string): boolean {
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length) {
+      return false;
+    }
+    return timingSafeEqual(a, b);
   }
 
   private readHeader(

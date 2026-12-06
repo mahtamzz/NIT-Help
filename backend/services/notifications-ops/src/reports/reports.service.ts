@@ -18,11 +18,14 @@ export class ReportsService {
     if (!isManager && !isAdmin) {
       throw new ForbiddenException('شما دسترسی به گزارش‌ها و آمار سامانه را ندارید');
     }
+    if (isManager && !user.departmentId) {
+      throw new ForbiddenException('دپارتمان مدیر مشخص نشده است');
+    }
 
     // Reconcile latest projections if Core/IAM are reachable; fallback silently to local CQRS tables
     await this.projectionSync.syncAll().catch(() => undefined);
 
-    const targetDeptId = isManager ? user.departmentId : departmentId;
+    const targetDeptId = isManager ? user.departmentId! : departmentId;
     const where: any = {};
     if (targetDeptId) {
       where.departmentId = targetDeptId;
@@ -58,7 +61,11 @@ export class ReportsService {
       this.prisma.ticketAnalytics.count({ where: { ...where, priority: TicketPriority.NORMAL } }),
       this.prisma.ticketAnalytics.count({ where: { ...where, priority: TicketPriority.HIGH } }),
       this.prisma.ticketAnalytics.count({ where: { ...where, priority: TicketPriority.URGENT } }),
-      this.prisma.departmentAnalytics.findMany({ where: { isActive: true } }),
+      this.prisma.departmentAnalytics.findMany({
+        where: targetDeptId
+          ? { isActive: true, departmentId: targetDeptId }
+          : { isActive: true },
+      }),
       this.prisma.ticketAnalytics.findMany({
         where: {
           ...where,
@@ -75,6 +82,7 @@ export class ReportsService {
       }),
       this.prisma.ticketAnalytics.groupBy({
         by: ['departmentId'],
+        ...(targetDeptId ? { where: { departmentId: targetDeptId } } : {}),
         _count: { _all: true },
       }),
     ]);
@@ -145,10 +153,13 @@ export class ReportsService {
     if (!isManager && !isAdmin) {
       throw new ForbiddenException('شما دسترسی به این گزارش را ندارید');
     }
+    if (isManager && !user.departmentId) {
+      throw new ForbiddenException('دپارتمان مدیر مشخص نشده است');
+    }
 
     await this.projectionSync.syncAll().catch(() => undefined);
 
-    const targetDeptId = isManager ? user.departmentId : departmentId;
+    const targetDeptId = isManager ? user.departmentId! : departmentId;
     const whereUser: any = {
       role: { in: [UserRole.SPECIALIST, UserRole.MANAGER] },
       isActive: true,
@@ -160,7 +171,10 @@ export class ReportsService {
     const [specialists, tickets] = await Promise.all([
       this.prisma.userAnalytics.findMany({ where: whereUser }),
       this.prisma.ticketAnalytics.findMany({
-        where: { assignedToId: { not: null } },
+        where: {
+          assignedToId: { not: null },
+          ...(targetDeptId ? { departmentId: targetDeptId } : {}),
+        },
         select: { assignedToId: true, status: true },
       }),
     ]);

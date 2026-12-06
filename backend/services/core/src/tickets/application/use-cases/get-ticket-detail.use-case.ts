@@ -33,10 +33,23 @@ export class GetTicketDetailUseCase {
 
     TicketPolicy.assertCanViewTicket(ticket, user, isResponsibleForService);
 
+    const canSeeInternalNotes =
+      user.role === UserRole.ADMIN ||
+      (user.role === UserRole.MANAGER &&
+        Boolean(user.departmentId) &&
+        user.departmentId === ticket.department.id) ||
+      (user.role === UserRole.SPECIALIST &&
+        (ticket.assignedToId === user.id ||
+          (ticket.assignedToId === null && isResponsibleForService)));
+
+    const visibleMessages = canSeeInternalNotes
+      ? messages
+      : messages.filter((m) => !m.isInternal);
+
     const rawAttachments = await this.attachmentsPort.getTicketAttachments(ticketId);
     const visibleAttachments = TicketPolicy.filterVisibleAttachments(
       rawAttachments,
-      isStaff,
+      canSeeInternalNotes,
       new Set(internalMessageIds),
     );
 
@@ -45,7 +58,7 @@ export class GetTicketDetailUseCase {
       ticket.requesterId,
       ticket.assignedToId,
       ticket.objection?.requesterId,
-      ...messages.map((m) => m.authorId),
+      ...visibleMessages.map((m) => m.authorId),
       ...history.map((h) => h.actorId),
       ...visibleAttachments.map((a) => a.uploadedById),
     ];
@@ -88,7 +101,7 @@ export class GetTicketDetailUseCase {
       updatedAt: ticket.updatedAt.toISOString(),
       resolvedAt: ticket.resolvedAt?.toISOString() || null,
       closedAt: ticket.closedAt?.toISOString() || null,
-      messages: messages.map((m) => {
+      messages: visibleMessages.map((m) => {
         const author = userMap.get(m.authorId);
         return {
           id: m.id,

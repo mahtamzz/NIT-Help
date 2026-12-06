@@ -24,10 +24,24 @@ export function encodeUserContext(user: AuthenticatedUser): string {
 export function decodeUserContext(raw: string): AuthenticatedUser | null {
   try {
     const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
-    if (!parsed?.id || !parsed?.role) {
+    if (
+      !parsed?.id ||
+      typeof parsed.id !== 'string' ||
+      !parsed?.role ||
+      !Object.values(UserRole).includes(parsed.role)
+    ) {
       return null;
     }
-    return parsed as AuthenticatedUser;
+    return {
+      id: parsed.id,
+      nationalId: typeof parsed.nationalId === 'string' ? parsed.nationalId : undefined,
+      email: typeof parsed.email === 'string' ? parsed.email : null,
+      fullName: typeof parsed.fullName === 'string' ? parsed.fullName : '',
+      role: parsed.role as UserRole,
+      departmentId: typeof parsed.departmentId === 'string' ? parsed.departmentId : null,
+      departmentName: typeof parsed.departmentName === 'string' ? parsed.departmentName : null,
+      emailPromptDismissed: Boolean(parsed.emailPromptDismissed),
+    };
   } catch {
     return null;
   }
@@ -53,6 +67,9 @@ export interface TicketAccessContextResponse {
   serviceId?: string;
   assignedToId?: string | null;
   responsibleSpecialistIds?: string[];
+  messageExists?: boolean;
+  messageBelongsToTicket?: boolean;
+  messageAuthorId?: string;
   messageIsInternal?: boolean;
 }
 

@@ -150,4 +150,127 @@ describe('TicketPolicy (Pure Domain Rules)', () => {
       TicketPolicy.nextTicketNumber('NIT-20261125-1004', 'NIT-20261125-'),
     ).toBe('NIT-20261125-1005');
   });
+
+  describe('BOLA / IDOR Domain Policy Safeguards', () => {
+    const managerNoDept = {
+      id: 'mgr-null',
+      role: UserRole.MANAGER,
+      departmentId: null,
+    };
+    const managerDept1 = {
+      id: 'mgr-1',
+      role: UserRole.MANAGER,
+      departmentId: 'dept-1',
+    };
+    const ticketDept2 = {
+      requesterId: 'stu-1',
+      assignedToId: null,
+      department: { id: 'dept-2' },
+    };
+
+    it('denies manager with null departmentId across view, claim, status, reassign, message, assign, and objection review', () => {
+      expect(() =>
+        TicketPolicy.assertCanViewTicket(ticketDept2, managerNoDept),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanClaimTicket(ticketDept2, managerNoDept, false),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanUpdateStatus(
+          ticketDept2,
+          managerNoDept,
+          TicketStatus.IN_PROGRESS,
+        ),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanReassignTicket(ticketDept2, managerNoDept),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.resolveMessageCreation(ticketDept2, managerNoDept, true),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanDirectAssignSpecialist(ticketDept2, managerNoDept),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanReviewObjection(ticketDept2, managerNoDept),
+      ).toThrow(TicketForbiddenError);
+    });
+
+    it('denies manager of department 1 from accessing or mutating department 2 ticket', () => {
+      expect(() =>
+        TicketPolicy.assertCanViewTicket(ticketDept2, managerDept1),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanDirectAssignSpecialist(ticketDept2, managerDept1),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanReviewObjection(ticketDept2, managerDept1),
+      ).toThrow(TicketForbiddenError);
+    });
+
+    it('restricts specialist/manager acting as requester on unrelated department ticket to requester-only permissions', () => {
+      const staffRequester = {
+        id: 'spec-dept1',
+        role: UserRole.SPECIALIST,
+        departmentId: 'dept-1',
+      };
+      const ownTicketOtherDept = {
+        requesterId: 'spec-dept1',
+        assignedToId: 'spec-dept2',
+        department: { id: 'dept-2' },
+      };
+
+      expect(() =>
+        TicketPolicy.assertCanViewTicket(ownTicketOtherDept, staffRequester),
+      ).not.toThrow();
+
+      expect(() =>
+        TicketPolicy.assertCanUpdateStatus(
+          ownTicketOtherDept,
+          staffRequester,
+          TicketStatus.CLOSED,
+        ),
+      ).not.toThrow();
+
+      expect(() =>
+        TicketPolicy.assertCanUpdateStatus(
+          ownTicketOtherDept,
+          staffRequester,
+          TicketStatus.RESOLVED,
+        ),
+      ).toThrow(TicketForbiddenError);
+
+      const messageAuth = TicketPolicy.resolveMessageCreation(
+        ownTicketOtherDept,
+        staffRequester,
+        true,
+        false,
+      );
+      expect(messageAuth).toEqual({
+        isRequester: true,
+        isInternal: false,
+        isStaff: false,
+      });
+    });
+
+    it('restricts direct specialist assignment to Admin or department Manager', () => {
+      const specialist = {
+        id: 'spec-1',
+        role: UserRole.SPECIALIST,
+        departmentId: 'dept-1',
+      };
+      const ticketDept1 = {
+        requesterId: 'stu-1',
+        assignedToId: 'spec-1',
+        department: { id: 'dept-1' },
+      };
+
+      expect(() =>
+        TicketPolicy.assertCanDirectAssignSpecialist(ticketDept1, specialist),
+      ).toThrow(TicketForbiddenError);
+      expect(() =>
+        TicketPolicy.assertCanDirectAssignSpecialist(ticketDept1, managerDept1),
+      ).not.toThrow();
+    });
+  });
 });

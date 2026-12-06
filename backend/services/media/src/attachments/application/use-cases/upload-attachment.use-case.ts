@@ -1,5 +1,8 @@
 import { AuthenticatedUser, EVENT_PATTERNS } from '@nit-help/microservice-common';
-import { AttachmentValidationError } from '../../domain/attachment.errors';
+import {
+  AttachmentForbiddenError,
+  AttachmentValidationError,
+} from '../../domain/attachment.errors';
 import { AttachmentPolicy } from '../../domain/attachment.policy';
 import { AttachmentRepositoryPort } from '../ports/attachment-repository.port';
 import { MediaEventPublisherPort } from '../ports/media-event-publisher.port';
@@ -36,6 +39,33 @@ export class UploadAttachmentUseCase {
       messageId || null,
     );
     AttachmentPolicy.assertTicketAccess(ctx, user);
+
+    if (messageId) {
+      if (!ctx.messageExists || !ctx.messageBelongsToTicket) {
+        throw new AttachmentForbiddenError(
+          'پیام انتخاب‌شده متعلق به این تیکت نیست',
+        );
+      }
+      if (
+        ctx.messageAuthorId &&
+        ctx.messageAuthorId !== user.id &&
+        user.role !== 'ADMIN'
+      ) {
+        throw new AttachmentForbiddenError(
+          'امکان پیوست فایل به پیام سایر کاربران وجود ندارد',
+        );
+      }
+      if (
+        ctx.messageIsInternal &&
+        user.role !== 'ADMIN' &&
+        user.role !== 'MANAGER' &&
+        user.role !== 'SPECIALIST'
+      ) {
+        throw new AttachmentForbiddenError(
+          'امکان پیوست فایل به یادداشت داخلی وجود ندارد',
+        );
+      }
+    }
 
     const storageKey = AttachmentPolicy.buildStorageKey(file.originalname);
     const originalName = AttachmentPolicy.decodeOriginalFilename(file.originalname);

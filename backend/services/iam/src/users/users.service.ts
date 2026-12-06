@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -60,14 +61,21 @@ export class UsersService {
     };
   }
 
-  async findAll(params: {
-    page?: number;
-    limit?: number;
-    search?: string;
-    role?: UserRole;
-    departmentId?: string;
-    isActive?: boolean;
-  }) {
+  async findAll(
+    params: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      role?: UserRole;
+      departmentId?: string;
+      isActive?: boolean;
+    },
+    actor?: AuthenticatedUser,
+  ) {
+    if (actor?.role === SharedUserRole.MANAGER && !actor.departmentId) {
+      throw new ForbiddenException('حساب مدیر به هیچ دپارتمانی متصل نیست');
+    }
+
     const page = Math.max(1, Number(params.page) || 1);
     const limit = Math.max(1, Math.min(100, Number(params.limit) || 20));
     const skip = (page - 1) * limit;
@@ -87,7 +95,9 @@ export class UsersService {
       where.role = params.role;
     }
 
-    if (params.departmentId) {
+    if (actor?.role === SharedUserRole.MANAGER) {
+      where.departmentId = actor.departmentId;
+    } else if (params.departmentId) {
       where.departmentId = params.departmentId;
     }
 
@@ -116,14 +126,21 @@ export class UsersService {
     };
   }
 
-  async findSpecialists(departmentId?: string) {
+  async findSpecialists(departmentId?: string, actor?: AuthenticatedUser) {
+    if (actor?.role === SharedUserRole.MANAGER && !actor.departmentId) {
+      throw new ForbiddenException('حساب مدیر به هیچ دپارتمانی متصل نیست');
+    }
+
+    const scopedDepartmentId =
+      actor?.role === SharedUserRole.MANAGER ? actor.departmentId : departmentId;
+
     const where: any = {
       isActive: true,
       role: { in: [UserRole.SPECIALIST, UserRole.MANAGER] },
     };
 
-    if (departmentId) {
-      where.departmentId = departmentId;
+    if (scopedDepartmentId) {
+      where.departmentId = scopedDepartmentId;
     }
 
     const users = await this.prisma.user.findMany({
@@ -150,11 +167,18 @@ export class UsersService {
     }));
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, actor?: AuthenticatedUser) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException('کاربر مورد نظر یافت نشد');
     }
+
+    if (actor?.role === SharedUserRole.MANAGER) {
+      if (!actor.departmentId || user.departmentId !== actor.departmentId) {
+        throw new ForbiddenException('شما دسترسی مشاهده اطلاعات کاربران سایر دپارتمان‌ها را ندارید');
+      }
+    }
+
     const deptMap = await this.getDepartmentNameMap([user.departmentId]);
     return this.formatUser(user, deptMap);
   }
@@ -170,6 +194,19 @@ export class UsersService {
     },
     actor?: AuthenticatedUser,
   ) {
+    const trimmedName = data.fullName?.trim() || '';
+    if (trimmedName.length < 2) {
+      throw new BadRequestException('نام و نام خانوادگی حداقل باید ۲ کاراکتر باشد');
+    }
+
+    if (!data.password || data.password.length < 6) {
+      throw new BadRequestException('رمز عبور باید حداقل ۶ کاراکتر باشد');
+    }
+
+    if (!Object.values(SharedUserRole).includes(data.role as SharedUserRole)) {
+      throw new BadRequestException('نقش کاربری انتخاب‌شده معتبر نیست');
+    }
+
     const normalizedNationalId = this.normalizeNationalId(data.nationalId);
     if (!/^\d{10}$/.test(normalizedNationalId)) {
       throw new BadRequestException('کد ملی باید ۱۰ رقم باشد');
@@ -240,13 +277,46 @@ export class UsersService {
     actor?: AuthenticatedUser,
   ) {
     const existing = await this.findOne(id);
+    if (
+      actor?.id === id &&
+      (data.isActive === false || (data.role && data.role !== existing.role))
+    ) {
+      throw new ForbiddenException('امکان غیرفعال‌سازی یا تغییر نقش حساب کاربری خودتان وجود ندارد');
+    }
+
+    if (
+      data.role !== undefined &&
+      !Object.values(SharedUserRole).includes(data.role as SharedUserRole)
+    ) {
+      throw new BadRequestException('نقش کاربری انتخاب‌شده معتبر نیست');
+    }
+
     const targetRole = data.role ?? existing.role;
 
     const updateData: any = {};
-    if (data.fullName) updateData.fullName = data.fullName.trim();
+    if (data.fullName !== undefined) {
+      const trimmedName = data.fullName.trim();
+      if (trimmedName.length < 2) {
+        throw new BadRequestException('نام و نام خانوادگی حداقل باید ۲ کاراکتر باشد');
+      }
+      updateData.fullName = trimmedName;
+    }
 
     if (data.nationalId !== undefined) {
-      const normalizedNationalId = this.normalizeNationalId(data.nationalId);
+      const trimmedName = data.fullName?.trim() || '';
+    if (trimmedName.length < 2) {
+      throw new BadRequestException('نام و نام خانوادگی حداقل باید ۲ کاراکتر باشد');
+    }
+
+    if (!data.password || data.password.length < 6) {
+      throw new BadRequestException('رمز عبور باید حداقل ۶ کاراکتر باشد');
+    }
+
+    if (!Object.values(SharedUserRole).includes(data.role as SharedUserRole)) {
+      throw new BadRequestException('نقش کاربری انتخاب‌شده معتبر نیست');
+    }
+
+    const normalizedNationalId = this.normalizeNationalId(data.nationalId);
       if (!/^\d{10}$/.test(normalizedNationalId)) {
         throw new BadRequestException('کد ملی باید ۱۰ رقم باشد');
       }
@@ -286,6 +356,9 @@ export class UsersService {
     if (data.departmentId !== undefined) updateData.departmentId = data.departmentId;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
     if (data.password) {
+      if (data.password.length < 6) {
+        throw new BadRequestException('رمز عبور باید حداقل ۶ کاراکتر باشد');
+      }
       updateData.passwordHash = await bcrypt.hash(data.password, 10);
     }
 
@@ -359,6 +432,9 @@ export class UsersService {
   }
 
   async toggleStatus(id: string, actor?: AuthenticatedUser) {
+    if (actor?.id === id) {
+      throw new BadRequestException('امکان غیرفعال‌سازی حساب کاربری خودتان وجود ندارد');
+    }
     const existing = await this.findOne(id);
     const updated = await this.prisma.user.update({
       where: { id },

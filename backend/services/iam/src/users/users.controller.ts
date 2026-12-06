@@ -15,6 +15,7 @@ export class UsersController {
   @Roles(SharedUserRole.ADMIN, SharedUserRole.MANAGER)
   @ApiOperation({ summary: 'فهرست کاربران سامانه با فیلتر و صفحه‌بندی' })
   async findAll(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('search') search?: string,
@@ -22,20 +23,27 @@ export class UsersController {
     @Query('departmentId') departmentId?: string,
     @Query('isActive') isActive?: string,
   ) {
-    return this.usersService.findAll({
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
-      search,
-      role,
-      departmentId,
-      isActive: isActive !== undefined ? isActive === 'true' : undefined,
-    });
+    return this.usersService.findAll(
+      {
+        page: page ? Number(page) : undefined,
+        limit: limit ? Number(limit) : undefined,
+        search,
+        role,
+        departmentId,
+        isActive: isActive !== undefined ? isActive === 'true' : undefined,
+      },
+      actor,
+    );
   }
 
   @Get('specialists')
+  @Roles(SharedUserRole.ADMIN, SharedUserRole.MANAGER)
   @ApiOperation({ summary: 'فهرست کارشناسان فعال جهت تخصیص تیکت' })
-  async findSpecialists(@Query('departmentId') departmentId?: string) {
-    return this.usersService.findSpecialists(departmentId);
+  async findSpecialists(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query('departmentId') departmentId?: string,
+  ) {
+    return this.usersService.findSpecialists(departmentId, actor);
   }
 
   @Patch('me/email')
@@ -56,8 +64,8 @@ export class UsersController {
   @Get(':id')
   @Roles(SharedUserRole.ADMIN, SharedUserRole.MANAGER)
   @ApiOperation({ summary: 'مشخصات کاربر' })
-  async findOne(@Param('id') id: string) {
-    return this.usersService.findOne(id);
+  async findOne(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.usersService.findOne(id, actor);
   }
 
   @Post()

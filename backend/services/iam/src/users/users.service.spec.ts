@@ -1,6 +1,14 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { EVENT_PATTERNS, EventBusService } from '@nit-help/microservice-common';
+import {
+  EVENT_PATTERNS,
+  EventBusService,
+} from '@nit-help/microservice-common';
+import { UserRole as SharedUserRole } from '@nit-help/shared';
 import { UserRole } from '../../node_modules/.prisma/iam-client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from './users.service';
@@ -12,6 +20,8 @@ describe('UsersService (IAM Microservice)', () => {
     user: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
       create: jest.fn(),
       update: jest.fn(),
     },
@@ -129,6 +139,128 @@ describe('UsersService (IAM Microservice)', () => {
     expect(mockPrisma.user.update).toHaveBeenCalledWith({
       where: { id: 'stu-1' },
       data: { emailPromptDismissed: true },
+    });
+  });
+
+  describe('IDOR & Privilege Escalation Protections', () => {
+    const managerDept1 = {
+      id: 'mgr-1',
+      nationalId: '0010000002',
+      email: 'mgr1@nit.ac.ir',
+      fullName: 'مدیر یک',
+      role: SharedUserRole.MANAGER,
+      departmentId: 'dept-1',
+    };
+
+    const managerNoDept = {
+      ...managerDept1,
+      id: 'mgr-null',
+      departmentId: null,
+    };
+
+    const adminActor = {
+      id: 'admin-1',
+      nationalId: '0010000001',
+      email: 'admin@nit.ac.ir',
+      fullName: 'ادمین',
+      role: SharedUserRole.ADMIN,
+      departmentId: null,
+    };
+
+    it('blocks manager without departmentId from listing users or specialists', async () => {
+      await expect(service.findAll({}, managerNoDept)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.findSpecialists(undefined, managerNoDept)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('forces manager user/specialist queries to own departmentId even when another departmentId is requested', async () => {
+      mockPrisma.user.findMany.mockResolvedValue([]);
+
+      await service.findAll({ departmentId: 'dept-2' }, managerDept1);
+      expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ departmentId: 'dept-1' }),
+        }),
+      );
+
+      await service.findSpecialists('dept-2', managerDept1);
+      expect(mockPrisma.user.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            departmentId: 'dept-1',
+            isActive: true,
+          }),
+        }),
+      );
+    });
+
+    it('blocks manager from reading a user belonging to another department', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'spec-dept-2',
+        fullName: 'کارشناس ۲',
+        nationalId: '0012345670',
+        email: 's2@nit.ac.ir',
+        role: UserRole.SPECIALIST,
+        departmentId: 'dept-2',
+        isActive: true,
+        emailPromptDismissed: false,
+      });
+
+      await expect(service.findOne('spec-dept-2', managerDept1)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.findOne('spec-dept-2', managerNoDept)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('blocks admin from deactivating or demoting their own account', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'admin-1',
+        fullName: 'ادمین',
+        nationalId: '0010000001',
+        email: 'admin@nit.ac.ir',
+        role: UserRole.ADMIN,
+        departmentId: null,
+        isActive: true,
+        emailPromptDismissed: false,
+      });
+
+      await expect(service.toggleStatus('admin-1', adminActor)).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(
+        service.update(
+          'admin-1',
+          { role: UserRole.STUDENT },
+          adminActor,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('rejects invalid roles and weak passwords on create', async () => {
+      await expect(
+        service.create({
+          fullName: 'کاربر جدید',
+          nationalId: '0012345678',
+          email: 'x@nit.ac.ir',
+          password: '123',
+          role: UserRole.STUDENT,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.create({
+          fullName: 'کاربر جدید',
+          nationalId: '0012345678',
+          email: 'x@nit.ac.ir',
+          password: 'Password123',
+          role: 'SUPERUSER' as UserRole,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

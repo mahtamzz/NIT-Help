@@ -191,4 +191,110 @@ describe('Media Attachments Use Cases (StoragePort + Clean Architecture)', () =>
       expect.objectContaining({ attachmentId: 'att-new', ticketId: 't-1' }),
     );
   });
+
+  describe('IDOR & Relationship Validation Protections', () => {
+    const fileInput = {
+      originalname: 'doc.pdf',
+      mimetype: 'application/pdf',
+      size: 5,
+      buffer: Buffer.from('hello'),
+    };
+
+    it('blocks uploading attachment with a messageId belonging to a different ticket', async () => {
+      const uploadUseCase = new UploadAttachmentUseCase(
+        mockRepo,
+        mockStorage,
+        mockTicketAccess,
+        mockEventPublisher,
+      );
+
+      mockTicketAccess.getTicketAccessContext.mockResolvedValue({
+        exists: true,
+        ticketId: 't-1',
+        requesterId: 'student-1',
+        departmentId: 'dept-1',
+        assignedToId: null,
+        messageExists: true,
+        messageBelongsToTicket: false,
+        messageIsInternal: false,
+      });
+
+      await expect(
+        uploadUseCase.execute(fileInput, student, 't-1', 'msg-other-ticket'),
+      ).rejects.toThrow(AttachmentForbiddenError);
+      expect(mockStorage.save).not.toHaveBeenCalled();
+    });
+
+    it('blocks uploading attachment onto another user message', async () => {
+      const uploadUseCase = new UploadAttachmentUseCase(
+        mockRepo,
+        mockStorage,
+        mockTicketAccess,
+        mockEventPublisher,
+      );
+
+      mockTicketAccess.getTicketAccessContext.mockResolvedValue({
+        exists: true,
+        ticketId: 't-1',
+        requesterId: 'student-1',
+        departmentId: 'dept-1',
+        assignedToId: 'spec-1',
+        messageExists: true,
+        messageBelongsToTicket: true,
+        messageAuthorId: 'spec-1',
+        messageIsInternal: false,
+      });
+
+      await expect(
+        uploadUseCase.execute(fileInput, student, 't-1', 'msg-spec'),
+      ).rejects.toThrow(AttachmentForbiddenError);
+    });
+
+    it('blocks manager without departmentId and non-responsible specialist from downloading ticket attachments', async () => {
+      const downloadUseCase = new DownloadAttachmentUseCase(
+        mockRepo,
+        mockStorage,
+        mockTicketAccess,
+      );
+
+      mockRepo.findById.mockResolvedValue({
+        id: 'att-1',
+        ticketId: 't-1',
+        messageId: null,
+        uploadedById: 'student-1',
+        storageKey: 'test.txt',
+        originalName: 'test.txt',
+        mimeType: 'text/plain',
+        size: 12,
+      });
+
+      mockTicketAccess.getTicketAccessContext.mockResolvedValue({
+        exists: true,
+        ticketId: 't-1',
+        requesterId: 'student-1',
+        departmentId: 'dept-1',
+        assignedToId: null,
+        responsibleSpecialistIds: ['spec-responsible'],
+        messageIsInternal: false,
+      });
+
+      await expect(
+        downloadUseCase.execute('att-1', {
+          ...student,
+          id: 'mgr-null',
+          role: UserRole.MANAGER,
+          departmentId: null,
+        }),
+      ).rejects.toThrow(AttachmentForbiddenError);
+
+      await expect(
+        downloadUseCase.execute('att-1', {
+          ...student,
+          id: 'spec-unrelated',
+          role: UserRole.SPECIALIST,
+          departmentId: 'dept-1',
+        }),
+      ).rejects.toThrow(AttachmentForbiddenError);
+    });
+  });
 });

@@ -524,4 +524,179 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       }),
     );
   });
+
+  describe('IDOR / BOLA Use-Case Protections', () => {
+    const managerNoDept: TicketActorContext = {
+      id: 'mgr-null',
+      nationalId: '0010000099',
+      email: 'mgrnull@nit.ac.ir',
+      fullName: 'مدیر بدون دپارتمان',
+      role: UserRole.MANAGER,
+      departmentId: null,
+    };
+
+    it('prevents Manager from overriding department scope in ListTicketsUseCase', async () => {
+      const listUseCase = new ListTicketsUseCase(
+        mockTicketRepo,
+        mockUserDirectory,
+        mockAttachmentsPort,
+      );
+
+      await expect(
+        listUseCase.execute(managerNoDept, {}),
+      ).rejects.toThrow(TicketForbiddenError);
+
+      const managerDept1: TicketActorContext = {
+        ...managerNoDept,
+        id: 'mgr-1',
+        departmentId: 'dept-1',
+      };
+      mockTicketRepo.findTickets.mockResolvedValue({ total: 0, items: [] });
+      mockUserDirectory.resolveUsersByIds.mockResolvedValue(new Map());
+      mockAttachmentsPort.getAttachmentsCountByTickets.mockResolvedValue({});
+
+      await listUseCase.execute(managerDept1, { departmentId: 'dept-2' });
+      expect(mockTicketRepo.findTickets).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scopeDepartmentId: 'dept-1',
+          departmentId: undefined,
+        }),
+      );
+    });
+
+    it('prevents Specialist from querying tickets assigned to another specialist', async () => {
+      const listUseCase = new ListTicketsUseCase(
+        mockTicketRepo,
+        mockUserDirectory,
+        mockAttachmentsPort,
+      );
+      mockTicketRepo.findTickets.mockResolvedValue({ total: 0, items: [] });
+      mockUserDirectory.resolveUsersByIds.mockResolvedValue(new Map());
+      mockAttachmentsPort.getAttachmentsCountByTickets.mockResolvedValue({});
+
+      await listUseCase.execute(specialistActor, { assignedToId: 'spec-other' });
+
+      expect(mockTicketRepo.findTickets).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scopeRole: UserRole.SPECIALIST,
+          scopeUserId: 'spec-1',
+          assignedToId: undefined,
+        }),
+      );
+    });
+
+    it('hides internal notes & internal attachments when a staff member views their own ticket in another department', async () => {
+      const getDetailUseCase = new GetTicketDetailUseCase(
+        mockTicketRepo,
+        mockUserDirectory,
+        mockAttachmentsPort,
+      );
+
+      const now = new Date();
+      mockTicketRepo.findTicketDetailsById.mockResolvedValue({
+        ticket: {
+          id: 't-cross',
+          ticketNumber: 'NIT-20261201-1001',
+          subject: 'مشکل آموزشی',
+          description: 'شرح',
+          requesterId: 'spec-1',
+          serviceId: 'srv-edu',
+          assignedToId: 'spec-edu',
+          status: TicketStatus.IN_PROGRESS,
+          priority: TicketPriority.NORMAL,
+          resolvedAt: null,
+          closedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          service: { id: 'srv-edu', name: 'آموزش', departmentId: 'dept-edu' },
+          department: { id: 'dept-edu', name: 'آموزش', code: 'EDU', managerId: 'mgr-edu' },
+          history: [],
+          feedback: null,
+          objection: null,
+        } as any,
+        messages: [
+          {
+            id: 'msg-pub',
+            ticketId: 't-cross',
+            authorId: 'spec-edu',
+            content: 'پاسخ عمومی',
+            isInternal: false,
+            createdAt: now,
+          },
+          {
+            id: 'msg-int',
+            ticketId: 't-cross',
+            authorId: 'spec-edu',
+            content: 'یادداشت محرمانه کارشناسان',
+            isInternal: true,
+            createdAt: now,
+          },
+        ],
+        internalMessageIds: ['msg-int'],
+      });
+      mockTicketRepo.isServiceSpecialist.mockResolvedValue(false);
+      mockUserDirectory.resolveUsersByIds.mockResolvedValue(new Map());
+      mockAttachmentsPort.getTicketAttachments.mockResolvedValue([
+        {
+          id: 'att-pub',
+          ticketId: 't-cross',
+          messageId: 'msg-pub',
+          uploadedById: 'spec-edu',
+          originalName: 'pub.pdf',
+          storageKey: 'pub-key.pdf',
+          mimeType: 'application/pdf',
+          size: 10,
+        },
+        {
+          id: 'att-int',
+          ticketId: 't-cross',
+          messageId: 'msg-int',
+          uploadedById: 'spec-edu',
+          originalName: 'secret.pdf',
+          storageKey: 'secret-key.pdf',
+          mimeType: 'application/pdf',
+          size: 10,
+        },
+      ]);
+
+      const detail = await getDetailUseCase.execute('t-cross', specialistActor);
+      expect(detail.messages).toHaveLength(1);
+      expect(detail.messages[0].id).toBe('msg-pub');
+      expect(detail.attachments).toHaveLength(1);
+      expect(detail.attachments[0].id).toBe('att-pub');
+    });
+
+    it('blocks Specialist from directly assigning ticket to another specialist', async () => {
+      const assignUseCase = new AssignTicketUseCase(
+        mockTicketRepo,
+        mockUserDirectory,
+        mockEventPublisher,
+      );
+
+      const now = new Date();
+      mockTicketRepo.findTicketForMutation.mockResolvedValue({
+        id: 't-1',
+        ticketNumber: 'NIT-20261107-1001',
+        subject: 'اینترنت',
+        description: 'desc',
+        requesterId: 'student-1',
+        serviceId: 'srv-1',
+        assignedToId: 'spec-1',
+        status: TicketStatus.IN_PROGRESS,
+        priority: TicketPriority.NORMAL,
+        resolvedAt: null,
+        closedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
+        department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      });
+
+      await expect(
+        assignUseCase.execute('t-1', specialistActor, {
+          assignedToId: 'spec-2',
+        }),
+      ).rejects.toThrow(TicketForbiddenError);
+    });
+  });
 });

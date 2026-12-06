@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotificationType } from '../../node_modules/.prisma/ops-client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,6 +10,8 @@ describe('NotificationsService (Email Dispatch)', () => {
   const mockPrisma = {
     notification: {
       create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
     },
     userAnalytics: {
       findUnique: jest.fn(),
@@ -70,5 +72,35 @@ describe('NotificationsService (Email Dispatch)', () => {
     expect(logSpy).toHaveBeenCalledWith(
       expect.stringContaining('Skipped email for User stu-1'),
     );
+  });
+
+  it('rejects marking another user notification as read with ForbiddenException and missing notification with NotFoundException', async () => {
+    mockPrisma.notification.findUnique.mockResolvedValueOnce(null);
+    await expect(service.markAsRead('n-missing', 'stu-1')).rejects.toThrow(
+      NotFoundException,
+    );
+
+    mockPrisma.notification.findUnique.mockResolvedValueOnce({
+      id: 'n-other',
+      recipientId: 'stu-2',
+    });
+    await expect(service.markAsRead('n-other', 'stu-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(mockPrisma.notification.update).not.toHaveBeenCalled();
+
+    mockPrisma.notification.findUnique.mockResolvedValueOnce({
+      id: 'n-own',
+      recipientId: 'stu-1',
+    });
+    mockPrisma.notification.update.mockResolvedValueOnce({
+      id: 'n-own',
+      isRead: true,
+    });
+    await service.markAsRead('n-own', 'stu-1');
+    expect(mockPrisma.notification.update).toHaveBeenCalledWith({
+      where: { id: 'n-own' },
+      data: { isRead: true },
+    });
   });
 });

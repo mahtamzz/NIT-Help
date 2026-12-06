@@ -31,8 +31,9 @@ export class AuditService {
   }
 
   async findAll(limit = 50) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
     const logs = await this.prisma.auditLog.findMany({
-      take: limit,
+      take: safeLimit,
       orderBy: { createdAt: 'desc' },
     });
 

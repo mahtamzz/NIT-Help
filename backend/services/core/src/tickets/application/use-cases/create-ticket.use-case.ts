@@ -25,7 +25,7 @@ export class CreateTicketUseCase {
       command.serviceId,
     );
 
-    if (!service || !service.isActive) {
+    if (!service || !service.isActive || service.department?.isActive === false) {
       throw new TicketValidationError('خدمت انتخابی معتبر نیست یا غیرفعال شده است');
     }
 

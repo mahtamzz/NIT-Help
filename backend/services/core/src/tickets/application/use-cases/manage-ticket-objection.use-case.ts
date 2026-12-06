@@ -1,6 +1,9 @@
 import { EVENT_PATTERNS } from '@nit-help/microservice-common';
 import { ObjectionStatus, UserRole } from '@nit-help/shared';
-import { TicketNotFoundError } from '../../domain/ticket.errors';
+import {
+  TicketNotFoundError,
+  TicketValidationError,
+} from '../../domain/ticket.errors';
 import { TicketPolicy } from '../../domain/ticket.policy';
 import { TicketActorContext } from '../../domain/ticket.types';
 import { TicketEventPublisherPort } from '../ports/ticket-event-publisher.port';
@@ -57,6 +60,13 @@ export class ManageTicketObjectionUseCase {
         : false;
 
     TicketPolicy.assertCanReviewObjection(ticket, user, isResponsibleForService);
+
+    if (
+      ticket.objection.status === ObjectionStatus.RESOLVED ||
+      ticket.objection.status === ObjectionStatus.REJECTED
+    ) {
+      throw new TicketValidationError('این اعتراض قبلاً بررسی و مختومه شده است');
+    }
 
     const { objection, updatedTicket } =
       await this.ticketRepository.reviewObjectionWithHistory({

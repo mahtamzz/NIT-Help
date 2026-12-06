@@ -12,14 +12,18 @@ export class DepartmentsController {
 
   @Get()
   @ApiOperation({ summary: 'فهرست تمامی دپارتمان‌ها و واحدهای دانشگاه' })
-  async findAll() {
-    return this.departmentsService.findAll();
+  async findAll(@CurrentUser() actor: AuthenticatedUser) {
+    return this.departmentsService.findAll(actor);
   }
 
   @Get(':id')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'مشخصات کامل یک دپارتمان' })
-  async findOne(@Param('id') id: string) {
-    return this.departmentsService.findOne(id);
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.departmentsService.findOne(id, actor);
   }
 
   @Post()

@@ -23,19 +23,30 @@ export class AttachmentPolicy {
         throw new AttachmentForbiddenError('شما دسترسی به این فایل ندارید');
       }
     } else if (user.role === UserRole.SPECIALIST) {
+      if (ctx.requesterId === user.id && !ctx.messageIsInternal) {
+        return;
+      }
       const isResponsibleForService =
         ctx.assignedToId === null &&
         Array.isArray(ctx.responsibleSpecialistIds) &&
         ctx.responsibleSpecialistIds.includes(user.id);
+      const canClaimLegacyUnassigned =
+        ctx.assignedToId === null &&
+        ctx.responsibleSpecialistIds === undefined &&
+        Boolean(user.departmentId) &&
+        ctx.departmentId === user.departmentId;
       if (
         ctx.assignedToId !== user.id &&
         !isResponsibleForService &&
-        (ctx.assignedToId !== null || ctx.departmentId !== user.departmentId)
+        !canClaimLegacyUnassigned
       ) {
         throw new AttachmentForbiddenError('شما دسترسی به فایل‌های این تیکت را ندارید');
       }
     } else if (user.role === UserRole.MANAGER) {
-      if (ctx.departmentId && ctx.departmentId !== user.departmentId) {
+      if (ctx.requesterId === user.id && !ctx.messageIsInternal) {
+        return;
+      }
+      if (!user.departmentId || ctx.departmentId !== user.departmentId) {
         throw new AttachmentForbiddenError('شما دسترسی به فایل‌های این دپارتمان ندارید');
       }
     }

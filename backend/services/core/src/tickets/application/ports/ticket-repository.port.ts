@@ -170,6 +170,9 @@ export interface TicketRepositoryPort {
     serviceId?: string;
     assignedToId?: string | null;
     responsibleSpecialistIds?: string[];
+    messageExists?: boolean;
+    messageBelongsToTicket?: boolean;
+    messageAuthorId?: string;
     messageIsInternal?: boolean;
   }>;
 

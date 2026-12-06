@@ -1,10 +1,16 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   AuthenticatedUser,
   EVENT_PATTERNS,
   EventBusService,
 } from '@nit-help/microservice-common';
-import { TicketStatus } from '.prisma/core-client';
+import { TicketStatus, UserRole } from '.prisma/core-client';
 import { UserDirectoryService } from '../clients/user-directory.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -16,9 +22,27 @@ export class DepartmentsService {
     private readonly eventBus: EventBusService,
   ) {}
 
-  async findAll() {
+  private async validateManagerId(managerId?: string | null): Promise<string | null> {
+    if (!managerId) {
+      return null;
+    }
+    const user = await this.userDirectory.getFreshUserById(managerId);
+    if (!user || !user.isActive) {
+      throw new BadRequestException('مدیر انتخاب شده معتبر یا فعال نیست');
+    }
+    if (user.role !== UserRole.MANAGER && user.role !== UserRole.ADMIN) {
+      throw new BadRequestException('کاربر انتخاب شده باید دارای نقش مدیر یا مدیر ارشد باشد');
+    }
+    return user.id;
+  }
+
+  async findAll(actor?: AuthenticatedUser) {
+    const isAdmin = actor?.role === UserRole.ADMIN;
+    const isManager = actor?.role === UserRole.MANAGER;
+
     const [departments, openTickets] = await Promise.all([
       this.prisma.department.findMany({
+        where: isAdmin || isManager ? undefined : { isActive: true },
         include: {
           _count: {
             select: {
@@ -28,23 +52,30 @@ export class DepartmentsService {
         },
         orderBy: { name: 'asc' },
       }),
-      this.prisma.ticket.findMany({
-        where: {
-          status: {
-            in: [
-              TicketStatus.NEW,
-              TicketStatus.ASSIGNED,
-              TicketStatus.IN_PROGRESS,
-              TicketStatus.WAITING_FOR_REQUESTER,
-            ],
-          },
-        },
-        select: {
-          service: {
-            select: { departmentId: true },
-          },
-        },
-      }),
+      isAdmin || isManager
+        ? this.prisma.ticket.findMany({
+            where: {
+              status: {
+                in: [
+                  TicketStatus.NEW,
+                  TicketStatus.ASSIGNED,
+                  TicketStatus.IN_PROGRESS,
+                  TicketStatus.WAITING_FOR_REQUESTER,
+                ],
+              },
+              ...(isManager && actor?.departmentId
+                ? { service: { departmentId: actor.departmentId } }
+                : isManager
+                ? { id: '__none__' }
+                : {}),
+            },
+            select: {
+              service: {
+                select: { departmentId: true },
+              },
+            },
+          })
+        : Promise.resolve([]),
     ]);
 
     const openTicketsCountMap = new Map<string, number>();
@@ -55,33 +86,58 @@ export class DepartmentsService {
       }
     }
 
-    const managerMap = await this.userDirectory.resolveUsersByIds(
-      departments.map((d) => d.managerId),
-    );
+    if (!isAdmin && !isManager) {
+      return departments.map((d) => ({
+        id: d.id,
+        name: d.name,
+        code: d.code,
+        description: d.description,
+        isActive: d.isActive,
+        servicesCount: d._count.services,
+      }));
+    }
+
+    const managerMap = isAdmin
+      ? await this.userDirectory.resolveUsersByIds(departments.map((d) => d.managerId))
+      : new Map();
 
     const memberCounts = await Promise.all(
       departments.map(async (d) => {
+        if (!isAdmin && d.id !== actor?.departmentId) {
+          return [d.id, undefined] as const;
+        }
         const members = await this.userDirectory.getDepartmentMembers(d.id);
         return [d.id, members.length] as const;
       }),
     );
     const membersCountMap = new Map(memberCounts);
 
-    return departments.map((d) => ({
-      id: d.id,
-      name: d.name,
-      code: d.code,
-      description: d.description,
-      managerId: d.managerId,
-      managerName: d.managerId ? managerMap.get(d.managerId)?.fullName || null : null,
-      isActive: d.isActive,
-      membersCount: membersCountMap.get(d.id) ?? 0,
-      servicesCount: d._count.services,
-      openTicketsCount: openTicketsCountMap.get(d.id) ?? 0,
-    }));
+    return departments.map((d) => {
+      const canSeeDeptMetrics = isAdmin || (isManager && actor?.departmentId === d.id);
+      return {
+        id: d.id,
+        name: d.name,
+        code: d.code,
+        description: d.description,
+        managerId: canSeeDeptMetrics ? d.managerId : null,
+        managerName: canSeeDeptMetrics && d.managerId
+          ? managerMap.get(d.managerId)?.fullName || null
+          : null,
+        isActive: d.isActive,
+        membersCount: canSeeDeptMetrics ? (membersCountMap.get(d.id) ?? 0) : undefined,
+        servicesCount: d._count.services,
+        openTicketsCount: canSeeDeptMetrics ? (openTicketsCountMap.get(d.id) ?? 0) : undefined,
+      };
+    });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, actor?: AuthenticatedUser) {
+    if (actor?.role === UserRole.MANAGER) {
+      if (!actor.departmentId || actor.departmentId !== id) {
+        throw new ForbiddenException('شما دسترسی مشاهده جزئیات سایر دپارتمان‌ها را ندارید');
+      }
+    }
+
     const department = await this.prisma.department.findUnique({
       where: { id },
       include: {
@@ -122,6 +178,10 @@ export class DepartmentsService {
     data: { name: string; code: string; description?: string; managerId?: string | null },
     actor?: AuthenticatedUser,
   ) {
+    if (!data?.name?.trim() || !data?.code?.trim()) {
+      throw new BadRequestException('نام و کد دپارتمان الزامی است');
+    }
+
     const normalizedCode = data.code.toUpperCase().trim();
     const existing = await this.prisma.department.findUnique({
       where: { code: normalizedCode },
@@ -131,12 +191,14 @@ export class DepartmentsService {
       throw new ConflictException('کد واحد تکراری است');
     }
 
+    const validManagerId = await this.validateManagerId(data.managerId);
+
     const created = await this.prisma.department.create({
       data: {
         name: data.name.trim(),
         code: normalizedCode,
         description: data.description?.trim(),
-        managerId: data.managerId || null,
+        managerId: validManagerId,
         isActive: true,
       },
     });
@@ -159,15 +221,18 @@ export class DepartmentsService {
     data: { name?: string; description?: string; managerId?: string | null; isActive?: boolean },
     actor?: AuthenticatedUser,
   ) {
-    await this.findOne(id);
+    await this.findOne(id, actor);
+
+    const validatedManagerId =
+      data.managerId !== undefined ? await this.validateManagerId(data.managerId) : undefined;
 
     const updated = await this.prisma.department.update({
       where: { id },
       data: {
-        ...(data.name && { name: data.name.trim() }),
-        ...(data.description !== undefined && { description: data.description?.trim() }),
-        ...(data.managerId !== undefined && { managerId: data.managerId }),
-        ...(data.isActive !== undefined && { isActive: data.isActive }),
+        ...(data.name !== undefined && { name: data.name.trim() }),
+        ...(data.description !== undefined && { description: data.description?.trim() ?? null }),
+        ...(validatedManagerId !== undefined && { managerId: validatedManagerId }),
+        ...(data.isActive !== undefined && { isActive: Boolean(data.isActive) }),
       },
     });
 

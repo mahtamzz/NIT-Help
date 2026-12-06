@@ -1,4 +1,11 @@
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { IAM_PATTERNS } from '@nit-help/microservice-common';
 import { NotificationType } from '.prisma/ops-client';
@@ -15,9 +22,10 @@ export class NotificationsService {
   ) {}
 
   async getUserNotifications(userId: string, limit = 20) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
     const notifications = await this.prisma.notification.findMany({
       where: { recipientId: userId },
-      take: limit,
+      take: safeLimit,
       orderBy: { createdAt: 'desc' },
     });
 
@@ -43,8 +51,19 @@ export class NotificationsService {
   }
 
   async markAsRead(id: string, userId: string) {
-    return this.prisma.notification.updateMany({
-      where: { id, recipientId: userId },
+    const existing = await this.prisma.notification.findUnique({
+      where: { id },
+      select: { id: true, recipientId: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('اعلان مورد نظر یافت نشد');
+    }
+    if (existing.recipientId !== userId) {
+      throw new ForbiddenException('شما دسترسی تغییر اعلان سایر کاربران را ندارید');
+    }
+
+    return this.prisma.notification.update({
+      where: { id },
       data: { isRead: true },
     });
   }

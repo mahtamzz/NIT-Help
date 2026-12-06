@@ -13,8 +13,12 @@ export class ServicesController {
 
   @Get('categories')
   @ApiOperation({ summary: 'فهرست دسته‌بندی‌های خدمات دانشگاه همراه با خدمات تابعه' })
-  async getCategories(@Query('includeInactive') includeInactive?: string) {
-    return this.servicesService.getCategories(includeInactive !== 'true');
+  async getCategories(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query('includeInactive') includeInactive?: string,
+  ) {
+    const onlyActive = actor.role === UserRole.ADMIN ? includeInactive !== 'true' : true;
+    return this.servicesService.getCategories(onlyActive, actor);
   }
 
   @Post('categories')
@@ -41,27 +45,39 @@ export class ServicesController {
   @Get()
   @ApiOperation({ summary: 'فهرست تمامی خدمات فعال دانشگاه' })
   async getServices(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query('categoryId') categoryId?: string,
     @Query('departmentId') departmentId?: string,
     @Query('includeInactive') includeInactive?: string,
   ) {
-    return this.servicesService.getServices({
-      categoryId,
-      departmentId,
-      onlyActive: includeInactive !== 'true',
-    });
+    const onlyActive = actor.role === UserRole.ADMIN ? includeInactive !== 'true' : true;
+    return this.servicesService.getServices(
+      {
+        categoryId,
+        departmentId,
+        onlyActive,
+      },
+      actor,
+    );
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'مشخصات کامل یک خدمت' })
-  async getServiceById(@Param('id') id: string) {
-    return this.servicesService.getServiceById(id);
+  async getServiceById(
+    @Param('id') id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.servicesService.getServiceById(id, actor);
   }
 
   @Get(':id/specialists')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'فهرست کارشناسان مسئول یک خدمت' })
-  async getServiceSpecialists(@Param('id') id: string) {
-    return this.servicesService.getServiceSpecialists(id);
+  async getServiceSpecialists(
+    @Param('id') id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.servicesService.getServiceSpecialists(id, actor);
   }
 
   @Put(':id/specialists')

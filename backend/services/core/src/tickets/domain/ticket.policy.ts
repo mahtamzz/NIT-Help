@@ -19,6 +19,17 @@ export class TicketPolicy {
     );
   }
 
+  private static canManagerAccessDepartment(
+    user: Pick<TicketActorContext, 'role' | 'departmentId'>,
+    departmentId: string,
+  ): boolean {
+    return (
+      user.role === UserRole.MANAGER &&
+      Boolean(user.departmentId) &&
+      user.departmentId === departmentId
+    );
+  }
+
   static assertCanViewTicket(
     ticket: {
       requesterId: string;
@@ -29,10 +40,12 @@ export class TicketPolicy {
     isResponsibleForService = false,
   ): void {
     const isRequester = ticket.requesterId === user.id;
-    const isStaff = this.isStaffRole(user.role);
+    if (isRequester) {
+      return;
+    }
 
-    if (!isStaff && !isRequester) {
-      throw new TicketForbiddenError('شما دسترسی مشاهده این تیکت را ندارید');
+    if (user.role === UserRole.ADMIN) {
+      return;
     }
 
     if (user.role === UserRole.SPECIALIST) {
@@ -40,18 +53,20 @@ export class TicketPolicy {
       const canAccessInUnassignedInbox =
         ticket.assignedToId === null && isResponsibleForService;
 
-      if (!canAccessAsAssigned && !canAccessInUnassignedInbox && !isRequester) {
-        throw new TicketForbiddenError(
-          'شما دسترسی مشاهده این تیکت را ندارید',
-        );
+      if (!canAccessAsAssigned && !canAccessInUnassignedInbox) {
+        throw new TicketForbiddenError('شما دسترسی مشاهده این تیکت را ندارید');
       }
+      return;
     }
 
     if (user.role === UserRole.MANAGER) {
-      if (user.departmentId && ticket.department.id !== user.departmentId && !isRequester) {
+      if (!this.canManagerAccessDepartment(user, ticket.department.id)) {
         throw new TicketForbiddenError('شما دسترسی به تیکت‌های این دپارتمان را ندارید');
       }
+      return;
     }
+
+    throw new TicketForbiddenError('شما دسترسی مشاهده این تیکت را ندارید');
   }
 
   static assertCanClaimTicket(
@@ -74,8 +89,7 @@ export class TicketPolicy {
 
     if (
       user.role === UserRole.MANAGER &&
-      user.departmentId &&
-      ticket.department.id !== user.departmentId
+      !this.canManagerAccessDepartment(user, ticket.department.id)
     ) {
       throw new TicketForbiddenError('شما دسترسی پذیرش تیکت‌های این دپارتمان را ندارید');
     }
@@ -91,14 +105,22 @@ export class TicketPolicy {
     newStatus: TicketStatus,
     isResponsibleForService = false,
   ): void {
-    const isStaff = this.isStaffRole(user.role);
     const isRequester = ticket.requesterId === user.id;
+    const isAdmin = user.role === UserRole.ADMIN;
+    const isAuthorizedManager = this.canManagerAccessDepartment(
+      user,
+      ticket.department.id,
+    );
+    const isAuthorizedSpecialist =
+      user.role === UserRole.SPECIALIST &&
+      (ticket.assignedToId === user.id ||
+        (ticket.assignedToId === null && isResponsibleForService));
 
-    if (!isStaff && !isRequester) {
-      throw new TicketForbiddenError('شما دسترسی تغییر وضعیت این تیکت را ندارید');
+    if (isAdmin || isAuthorizedManager || isAuthorizedSpecialist) {
+      return;
     }
 
-    if (!isStaff && isRequester) {
+    if (isRequester) {
       if (
         newStatus !== TicketStatus.CLOSED &&
         newStatus !== TicketStatus.IN_PROGRESS
@@ -110,24 +132,7 @@ export class TicketPolicy {
       return;
     }
 
-    if (user.role === UserRole.SPECIALIST) {
-      const ownsTicket = ticket.assignedToId === user.id;
-      const canHandleUnassigned =
-        ticket.assignedToId === null && isResponsibleForService;
-      if (!ownsTicket && !canHandleUnassigned) {
-        throw new TicketForbiddenError(
-          'این تیکت به شما تخصیص نیافته است یا در حیطه مسئولیت شما نیست',
-        );
-      }
-    }
-
-    if (
-      user.role === UserRole.MANAGER &&
-      user.departmentId &&
-      ticket.department.id !== user.departmentId
-    ) {
-      throw new TicketForbiddenError('شما دسترسی مدیریت تیکت‌های این دپارتمان را ندارید');
-    }
+    throw new TicketForbiddenError('شما دسترسی تغییر وضعیت این تیکت را ندارید');
   }
 
   static assertCanReassignTicket(
@@ -142,6 +147,10 @@ export class TicketPolicy {
       throw new TicketForbiddenError('شما مجوز ارجاع یا تغییر خدمت تیکت را ندارید');
     }
 
+    if (user.role === UserRole.ADMIN) {
+      return;
+    }
+
     if (user.role === UserRole.SPECIALIST) {
       const ownsTicket = ticket.assignedToId === user.id;
       const canHandleUnassigned =
@@ -151,15 +160,35 @@ export class TicketPolicy {
           'فقط کارشناس مسئول یا کارشناس خدمت مربوطه امکان ارجاع تیکت را دارد',
         );
       }
+      return;
     }
 
     if (
       user.role === UserRole.MANAGER &&
-      user.departmentId &&
-      ticket.department.id !== user.departmentId
+      !this.canManagerAccessDepartment(user, ticket.department.id)
     ) {
       throw new TicketForbiddenError('شما دسترسی ارجاع تیکت‌های این دپارتمان را ندارید');
     }
+  }
+
+  static assertCanDirectAssignSpecialist(
+    ticket: {
+      department: Pick<DepartmentSummaryEntity, 'id'>;
+    },
+    user: Pick<TicketActorContext, 'role' | 'departmentId'>,
+  ): void {
+    if (user.role === UserRole.ADMIN) {
+      return;
+    }
+    if (
+      user.role === UserRole.MANAGER &&
+      this.canManagerAccessDepartment(user, ticket.department.id)
+    ) {
+      return;
+    }
+    throw new TicketForbiddenError(
+      'فقط مدیر واحد یا مدیر ارشد امکان تخصیص مستقیم کارشناس را دارد',
+    );
   }
 
   static resolveMessageCreation(
@@ -173,41 +202,27 @@ export class TicketPolicy {
     isResponsibleForService = false,
   ): { isRequester: boolean; isStaff: boolean; isInternal: boolean } {
     const isRequester = ticket.requesterId === user.id;
-    const isStaff = this.isStaffRole(user.role);
+    const isAdmin = user.role === UserRole.ADMIN;
+    const isAuthorizedManager = this.canManagerAccessDepartment(
+      user,
+      ticket.department.id,
+    );
+    const isAuthorizedSpecialist =
+      user.role === UserRole.SPECIALIST &&
+      (ticket.assignedToId === user.id ||
+        (ticket.assignedToId === null && isResponsibleForService));
 
-    if (!isRequester && !isStaff) {
-      throw new TicketForbiddenError('شما دسترسی ارسال پیام در این تیکت را ندارید');
+    const canActAsStaff = isAdmin || isAuthorizedManager || isAuthorizedSpecialist;
+
+    if (!canActAsStaff && !isRequester) {
+      throw new TicketForbiddenError(
+        'شما دسترسی ارسال پیام در این تیکت را ندارید',
+      );
     }
 
-    if (user.role === UserRole.SPECIALIST) {
-      const ownsTicket = ticket.assignedToId === user.id;
-      const canRespondUnassigned =
-        ticket.assignedToId === null && isResponsibleForService;
-
-      if (!ownsTicket && !canRespondUnassigned) {
-        if (isRequester) {
-          return { isRequester: true, isStaff: false, isInternal: false };
-        }
-        throw new TicketForbiddenError(
-          'این تیکت توسط کارشناس دیگری در حال پیگیری است یا در حیطه مسئولیت شما نیست',
-        );
-      }
-    }
-
-    if (
-      user.role === UserRole.MANAGER &&
-      user.departmentId &&
-      ticket.department.id !== user.departmentId
-    ) {
-      if (isRequester) {
-        return { isRequester: true, isStaff: false, isInternal: false };
-      }
-      throw new TicketForbiddenError('شما دسترسی ارسال پیام در تیکت‌های این دپارتمان را ندارید');
-    }
-
-    // Requesters can never create internal staff notes
-    const isInternal = isStaff ? (requestedInternal ?? false) : false;
-    return { isRequester, isStaff, isInternal };
+    // Requesters (or staff acting on their own unrelated ticket) cannot create internal notes
+    const isInternal = canActAsStaff ? (requestedInternal ?? false) : false;
+    return { isRequester, isStaff: canActAsStaff, isInternal };
   }
 
   static assertCanSubmitFeedback(
@@ -268,6 +283,10 @@ export class TicketPolicy {
       throw new TicketForbiddenError('شما مجوز بررسی اعتراض را ندارید');
     }
 
+    if (user.role === UserRole.ADMIN) {
+      return;
+    }
+
     if (user.role === UserRole.SPECIALIST) {
       const ownsTicket = ticket.assignedToId === user.id;
       const canHandleUnassigned =
@@ -275,12 +294,12 @@ export class TicketPolicy {
       if (!ownsTicket && !canHandleUnassigned) {
         throw new TicketForbiddenError('شما مجوز بررسی اعتراض این تیکت را ندارید');
       }
+      return;
     }
 
     if (
       user.role === UserRole.MANAGER &&
-      user.departmentId &&
-      ticket.department.id !== user.departmentId
+      !this.canManagerAccessDepartment(user, ticket.department.id)
     ) {
       throw new TicketForbiddenError('شما مجوز بررسی اعتراض تیکت‌های این دپارتمان را ندارید');
     }

@@ -19,7 +19,19 @@ export class ServicesService {
     private readonly prisma: PrismaService,
     private readonly eventBus: EventBusService,
     private readonly userDirectory: UserDirectoryService,
-  ) {}
+  ) { }
+
+  private canViewSpecialistsForService(
+    actor: AuthenticatedUser | undefined,
+    departmentId: string,
+  ): boolean {
+    if (!actor) return false;
+    if (actor.role === UserRole.ADMIN) return true;
+    if (actor.role === UserRole.MANAGER && actor.departmentId === departmentId) {
+      return true;
+    }
+    return false;
+  }
 
   private formatSpecialists(specialists: any[] = []) {
     return specialists
@@ -31,6 +43,31 @@ export class ServicesService {
         role: s.user.role,
         isActive: s.user.isActive,
       }));
+  }
+
+  private async validateCategoryAndDepartment(
+    categoryId?: string,
+    departmentId?: string,
+  ) {
+    if (categoryId) {
+      const cat = await this.prisma.serviceCategory.findUnique({
+        where: { id: categoryId },
+        select: { id: true, isActive: true },
+      });
+      if (!cat) {
+        throw new BadRequestException('دسته‌بندی انتخاب شده یافت نشد');
+      }
+    }
+
+    if (departmentId) {
+      const dept = await this.prisma.department.findUnique({
+        where: { id: departmentId },
+        select: { id: true, isActive: true },
+      });
+      if (!dept || !dept.isActive) {
+        throw new BadRequestException('دپارتمان انتخاب شده معتبر یا فعال نیست');
+      }
+    }
   }
 
   private async validateSpecialistIds(specialistIds: string[]): Promise<string[]> {
@@ -53,12 +90,13 @@ export class ServicesService {
     return uniqueIds;
   }
 
-  async getCategories(onlyActive = true) {
+  async getCategories(onlyActive = true, actor?: AuthenticatedUser) {
+    const effectiveOnlyActive = actor?.role === UserRole.ADMIN ? onlyActive : true;
     const categories = await this.prisma.serviceCategory.findMany({
-      where: onlyActive ? { isActive: true } : undefined,
+      where: effectiveOnlyActive ? { isActive: true } : undefined,
       include: {
         services: {
-          where: onlyActive ? { isActive: true } : undefined,
+          where: effectiveOnlyActive ? { isActive: true } : undefined,
           include: {
             department: {
               select: { id: true, name: true, code: true },
@@ -80,20 +118,27 @@ export class ServicesService {
 
     return categories.map((c) => ({
       ...c,
-      services: c.services.map((s) => ({
-        ...s,
-        specialists: this.formatSpecialists(s.specialists),
-      })),
+      services: c.services.map((s) => {
+        const { specialists, ...rest } = s;
+        return this.canViewSpecialistsForService(actor, s.departmentId)
+          ? { ...rest, specialists: this.formatSpecialists(specialists) }
+          : rest;
+      }),
     }));
   }
 
-  async getServices(params?: {
-    categoryId?: string;
-    departmentId?: string;
-    onlyActive?: boolean;
-  }) {
+  async getServices(
+    params?: {
+      categoryId?: string;
+      departmentId?: string;
+      onlyActive?: boolean;
+    },
+    actor?: AuthenticatedUser,
+  ) {
+    const effectiveOnlyActive =
+      actor?.role === UserRole.ADMIN ? params?.onlyActive !== false : true;
     const where: any = {};
-    if (params?.onlyActive !== false) {
+    if (effectiveOnlyActive) {
       where.isActive = true;
     }
     if (params?.categoryId) {
@@ -133,11 +178,13 @@ export class ServicesService {
       defaultPriority: s.defaultPriority,
       targetResolutionHours: s.targetResolutionHours,
       isActive: s.isActive,
-      specialists: this.formatSpecialists(s.specialists),
+      ...(this.canViewSpecialistsForService(actor, s.departmentId)
+        ? { specialists: this.formatSpecialists(s.specialists) }
+        : {}),
     }));
   }
 
-  async getServiceById(id: string) {
+  async getServiceById(id: string, actor?: AuthenticatedUser) {
     const service = await this.prisma.service.findUnique({
       where: { id },
       include: {
@@ -154,25 +201,52 @@ export class ServicesService {
       },
     });
 
+    if (!service || (!service.isActive && actor?.role !== UserRole.ADMIN)) {
+      throw new NotFoundException('خدمت مورد نظر یافت نشد');
+    }
+
+    const { specialists, ...rest } = service;
+    return this.canViewSpecialistsForService(actor, service.departmentId)
+      ? { ...rest, specialists: this.formatSpecialists(specialists) }
+      : rest;
+  }
+
+  async getServiceSpecialists(id: string, actor?: AuthenticatedUser) {
+    const service = await this.prisma.service.findUnique({
+      where: { id },
+      include: {
+        specialists: {
+          where: { isActive: true, user: { isActive: true } },
+          include: {
+            user: {
+              select: { id: true, fullName: true, email: true, role: true, isActive: true },
+            },
+          },
+        },
+      },
+    });
+
     if (!service) {
       throw new NotFoundException('خدمت مورد نظر یافت نشد');
     }
 
-    return {
-      ...service,
-      specialists: this.formatSpecialists(service.specialists),
-    };
-  }
+    if (actor?.role === UserRole.MANAGER) {
+      if (!actor.departmentId || service.departmentId !== actor.departmentId) {
+        throw new ForbiddenException('شما دسترسی مشاهده کارشناسان خدمات سایر دپارتمان‌ها را ندارید');
+      }
+    }
 
-  async getServiceSpecialists(id: string) {
-    const service = await this.getServiceById(id);
-    return service.specialists;
+    return this.formatSpecialists(service.specialists);
   }
 
   async createCategory(
     data: { name: string; description?: string; icon?: string; displayOrder?: number },
     actor?: AuthenticatedUser,
   ) {
+    if (!data?.name?.trim()) {
+      throw new BadRequestException('نام دسته‌بندی الزامی است');
+    }
+
     const created = await this.prisma.serviceCategory.create({
       data: {
         name: data.name.trim(),
@@ -196,9 +270,20 @@ export class ServicesService {
     data: { name?: string; description?: string; icon?: string; displayOrder?: number; isActive?: boolean },
     actor?: AuthenticatedUser,
   ) {
+    const existing = await this.prisma.serviceCategory.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('دسته‌بندی مورد نظر یافت نشد');
+    }
+
     const updated = await this.prisma.serviceCategory.update({
       where: { id },
-      data,
+      data: {
+        ...(data.name !== undefined && { name: data.name.trim() }),
+        ...(data.description !== undefined && { description: data.description?.trim() ?? null }),
+        ...(data.icon !== undefined && { icon: data.icon }),
+        ...(data.displayOrder !== undefined && { displayOrder: Number(data.displayOrder) }),
+        ...(data.isActive !== undefined && { isActive: Boolean(data.isActive) }),
+      },
     });
 
     await this.eventBus.publish(EVENT_PATTERNS.SERVICE_CATEGORY_UPDATED, {
@@ -222,6 +307,12 @@ export class ServicesService {
     },
     actor?: AuthenticatedUser,
   ) {
+    if (!data?.name?.trim() || !data?.categoryId || !data?.departmentId) {
+      throw new BadRequestException('نام، دسته‌بندی و دپارتمان خدمت الزامی است');
+    }
+
+    await this.validateCategoryAndDepartment(data.categoryId, data.departmentId);
+
     const targetIsActive = data.isActive !== false;
     const validSpecialistIds = await this.validateSpecialistIds(data.specialistIds || []);
 
@@ -307,6 +398,8 @@ export class ServicesService {
       throw new NotFoundException('خدمت مورد نظر یافت نشد');
     }
 
+    await this.validateCategoryAndDepartment(data.categoryId, data.departmentId);
+
     const targetIsActive = data.isActive ?? existing.isActive;
     const validSpecialistIds =
       data.specialistIds !== undefined
@@ -326,7 +419,16 @@ export class ServicesService {
       }
     }
 
-    const { specialistIds: _ignored, ...scalarFields } = data;
+    const whitelistedUpdate: any = {};
+    if (data.name !== undefined) whitelistedUpdate.name = data.name.trim();
+    if (data.description !== undefined) whitelistedUpdate.description = data.description?.trim() ?? null;
+    if (data.categoryId !== undefined) whitelistedUpdate.categoryId = data.categoryId;
+    if (data.departmentId !== undefined) whitelistedUpdate.departmentId = data.departmentId;
+    if (data.defaultPriority !== undefined) whitelistedUpdate.defaultPriority = data.defaultPriority;
+    if (data.targetResolutionHours !== undefined) {
+      whitelistedUpdate.targetResolutionHours = Number(data.targetResolutionHours);
+    }
+    if (data.isActive !== undefined) whitelistedUpdate.isActive = Boolean(data.isActive);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (validSpecialistIds !== undefined) {
@@ -350,7 +452,7 @@ export class ServicesService {
 
       return tx.service.update({
         where: { id },
-        data: scalarFields,
+        data: whitelistedUpdate,
         include: {
           specialists: {
             where: { isActive: true, user: { isActive: true } },
@@ -385,12 +487,10 @@ export class ServicesService {
       throw new NotFoundException('خدمت مورد نظر یافت نشد');
     }
 
-    if (
-      actor?.role === UserRole.MANAGER &&
-      actor.departmentId &&
-      existing.departmentId !== actor.departmentId
-    ) {
-      throw new ForbiddenException('شما دسترسی مدیریت کارشناسان خدمات سایر دپارتمان‌ها را ندارید');
+    if (actor?.role === UserRole.MANAGER) {
+      if (!actor.departmentId || existing.departmentId !== actor.departmentId) {
+        throw new ForbiddenException('شما دسترسی مدیریت کارشناسان خدمات سایر دپارتمان‌ها را ندارید');
+      }
     }
 
     return this.updateService(id, { specialistIds }, actor);

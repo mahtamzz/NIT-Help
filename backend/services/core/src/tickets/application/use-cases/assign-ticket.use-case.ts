@@ -114,6 +114,8 @@ export class AssignTicketUseCase {
       throw new TicketValidationError('لطفاً خدمت یا کارشناس مقصد را مشخص کنید');
     }
 
+    TicketPolicy.assertCanDirectAssignSpecialist(ticket, user);
+
     let assigneeUser = null;
     if (command.assignedToId) {
       assigneeUser = await this.userDirectory.getFreshUserById(
@@ -121,6 +123,21 @@ export class AssignTicketUseCase {
       );
       if (!assigneeUser || !assigneeUser.isActive) {
         throw new TicketValidationError('کارشناس انتخاب شده معتبر یا فعال نیست');
+      }
+      if (
+        assigneeUser.role !== UserRole.SPECIALIST &&
+        assigneeUser.role !== UserRole.MANAGER
+      ) {
+        throw new TicketValidationError('فقط کارشناس یا مدیر قابل تخصیص به تیکت است');
+      }
+      const isTargetResponsible = await this.ticketRepository.isServiceSpecialist(
+        ticket.serviceId,
+        assigneeUser.id,
+      );
+      if (!isTargetResponsible && assigneeUser.departmentId !== ticket.department.id) {
+        throw new TicketValidationError(
+          'کارشناس انتخاب‌شده عضو این دپارتمان یا مسئول این خدمت نیست',
+        );
       }
     }
 

@@ -1,4 +1,5 @@
 import { TicketPriority, TicketStatus, UserRole } from '@nit-help/shared';
+import { TicketForbiddenError } from '../../domain/ticket.errors';
 import { TicketActorContext } from '../../domain/ticket.types';
 import { TicketAttachmentsPort } from '../ports/ticket-attachments.port';
 import { TicketRepositoryPort } from '../ports/ticket-repository.port';
@@ -24,24 +25,37 @@ export class ListTicketsUseCase {
     private readonly ticketRepository: TicketRepositoryPort,
     private readonly userDirectory: UserDirectoryPort,
     private readonly attachmentsPort: TicketAttachmentsPort,
-  ) {}
+  ) { }
 
   async execute(user: TicketActorContext, query: ListTicketsQuery) {
+    if (user.role === UserRole.MANAGER && !user.departmentId) {
+      throw new TicketForbiddenError('دپارتمان مدیر مشخص نشده است');
+    }
+
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Math.min(100, Number(query.limit) || 20));
 
     const scopedDepartmentId =
       query.departmentId &&
-      (user.role === UserRole.ADMIN ||
-        user.role === UserRole.SPECIALIST ||
-        user.departmentId === query.departmentId)
+        (user.role === UserRole.ADMIN ||
+          user.role === UserRole.SPECIALIST ||
+          (user.role === UserRole.MANAGER && user.departmentId === query.departmentId))
         ? query.departmentId
         : undefined;
 
     const scopedRequesterId =
       query.requesterId &&
-      (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER)
+        (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER)
         ? query.requesterId
+        : undefined;
+
+    const scopedAssignedToId =
+      query.assignedToId &&
+        (user.role === UserRole.ADMIN ||
+          user.role === UserRole.MANAGER ||
+          (user.role === UserRole.SPECIALIST &&
+            (query.assignedToId === user.id || query.assignedToId === 'unassigned')))
+        ? query.assignedToId
         : undefined;
 
     const { total, items } = await this.ticketRepository.findTickets({
@@ -56,7 +70,7 @@ export class ListTicketsUseCase {
       priority: query.priority,
       serviceId: query.serviceId,
       departmentId: scopedDepartmentId,
-      assignedToId: query.assignedToId,
+      assignedToId: scopedAssignedToId,
       requesterId: scopedRequesterId,
       sortBy: query.sortBy || 'createdAt',
       sortOrder: query.sortOrder === 'asc' ? 'asc' : 'desc',
