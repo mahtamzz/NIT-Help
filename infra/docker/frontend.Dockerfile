@@ -27,7 +27,7 @@ COPY frontend ./frontend
 RUN npm --workspace=packages/shared run build
 
 # URL used by the browser
-ARG VITE_API_URL=http://localhost:4000/api
+ARG VITE_API_URL=/api
 ENV VITE_API_URL=${VITE_API_URL}
 
 # Build the React application

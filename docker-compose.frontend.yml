@@ -5,7 +5,7 @@ services:
       context: .
       dockerfile: infra/docker/frontend.Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:4000/api}
+        VITE_API_URL: /api
 
     container_name: nit-help-frontend
 
@@ -13,3 +13,14 @@ services:
 
     ports:
       - "5173:80"
+
+    networks:
+      - default
+      - backend
+
+networks:
+  default: {}
+
+  backend:
+    external: true
+    name: nit-help_default
