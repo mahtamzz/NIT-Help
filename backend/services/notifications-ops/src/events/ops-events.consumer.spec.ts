@@ -22,6 +22,7 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
     },
     userAnalytics: {
       upsert: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
   };
 
@@ -57,6 +58,7 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
 
   it('processes ticket.created event into TicketAnalytics, manager & requester notifications, and AuditLog', async () => {
     mockPrisma.processedEvent.findUnique.mockResolvedValue(null);
+    mockPrisma.userAnalytics.findMany.mockResolvedValueOnce([{ userId: 'mgr-1' }]);
 
     await consumer.handleEvent({
       eventId: 'evt-1',
@@ -74,7 +76,6 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
           serviceName: 'اینترنت',
           departmentId: 'dept-1',
           departmentName: 'فاوا',
-          departmentManagerId: 'mgr-1',
           assignedToId: null,
           responsibleSpecialistIds: ['spec-1', 'spec-2'],
           createdAt: new Date().toISOString(),
@@ -134,7 +135,6 @@ describe('OpsEventsConsumer (Notifications & Ops Microservice)', () => {
           serviceName: 'اینترنت',
           departmentId: 'dept-1',
           departmentName: 'فاوا',
-          departmentManagerId: 'mgr-1',
           assignedToId: 'spec-1',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),

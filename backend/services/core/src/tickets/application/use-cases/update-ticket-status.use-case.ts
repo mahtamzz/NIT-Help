@@ -13,25 +13,6 @@ export class UpdateTicketStatusUseCase {
     private readonly eventPublisher: TicketEventPublisherPort,
   ) {}
 
-  private resolveHistoryAction(
-    oldStatus: TicketStatus,
-    newStatus: TicketStatus,
-  ): TicketHistoryAction {
-    if (newStatus === TicketStatus.RESOLVED) {
-      return TicketHistoryAction.RESOLVED;
-    }
-    if (newStatus === TicketStatus.CLOSED) {
-      return TicketHistoryAction.CLOSED;
-    }
-    if (
-      (oldStatus === TicketStatus.RESOLVED || oldStatus === TicketStatus.CLOSED) &&
-      (newStatus === TicketStatus.IN_PROGRESS || newStatus === TicketStatus.NEW)
-    ) {
-      return TicketHistoryAction.REOPENED;
-    }
-    return TicketHistoryAction.STATUS_CHANGED;
-  }
-
   async execute(
     ticketId: string,
     user: TicketActorContext,
@@ -71,7 +52,7 @@ export class UpdateTicketStatusUseCase {
       actorId: user.id,
       oldStatus,
       newStatus,
-      historyAction: this.resolveHistoryAction(oldStatus, newStatus),
+      historyAction: TicketHistoryAction.STATUS_CHANGED,
       claimIfUnassignedForUserId,
       resolvedAt: newStatus === TicketStatus.RESOLVED ? new Date() : undefined,
       closedAt: newStatus === TicketStatus.CLOSED ? new Date() : undefined,

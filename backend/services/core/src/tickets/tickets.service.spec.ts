@@ -113,7 +113,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       departmentId: 'dept-1',
       defaultPriority: TicketPriority.NORMAL,
       isActive: true,
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
       activeSpecialistIds: ['spec-1', 'spec-2'],
     });
     mockTicketRepo.findLatestTicketNumberByPrefix.mockResolvedValue(null);
@@ -134,7 +134,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       createdAt: now,
       updatedAt: now,
       service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
     });
 
     const created = await createUseCase.execute(studentActor, {
@@ -167,7 +167,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       departmentId: 'dept-1',
       defaultPriority: TicketPriority.NORMAL,
       isActive: true,
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
       activeSpecialistIds: [],
     });
 
@@ -203,7 +203,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-        department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: null },
+        department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
         history: [],
       },
       messages: [],
@@ -238,7 +238,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-        department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: null },
+        department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
         history: [],
       },
       messages: [],
@@ -272,7 +272,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       createdAt: now,
       updatedAt: now,
       service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
     });
     mockTicketRepo.isServiceSpecialist.mockResolvedValue(true);
     mockTicketRepo.claimTicketWithHistory.mockResolvedValue({
@@ -310,7 +310,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       createdAt: now,
       updatedAt: now,
       service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
     });
 
     await expect(claimUseCase.execute('t-1', specialistActor)).rejects.toThrow(
@@ -340,7 +340,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       createdAt: now,
       updatedAt: now,
       service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
     });
     mockTicketRepo.isServiceSpecialist.mockResolvedValue(true);
     mockTicketRepo.addMessageWithOptionalTransition.mockResolvedValue({
@@ -367,7 +367,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
         createdAt: now,
         updatedAt: now,
         service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-        department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+        department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
       },
       claimedByAuthor: true,
     });
@@ -407,7 +407,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       createdAt: now,
       updatedAt: now,
       service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
     });
     mockTicketRepo.isServiceSpecialist.mockResolvedValue(true);
     mockUserDirectory.resolveUsersByIds.mockResolvedValue(
@@ -431,7 +431,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       departmentId: 'dept-edu',
       defaultPriority: TicketPriority.NORMAL,
       isActive: true,
-      department: { id: 'dept-edu', name: 'آموزش', code: 'EDU', managerId: 'mgr-edu' },
+      department: { id: 'dept-edu', name: 'آموزش', code: 'EDU' },
       activeSpecialistIds: ['spec-edu'],
     });
     mockTicketRepo.reassignTicketServiceWithHistory.mockResolvedValue({
@@ -492,7 +492,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
       createdAt: now,
       updatedAt: now,
       service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-      department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+      department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
     });
     mockTicketRepo.isServiceSpecialist.mockResolvedValue(true);
 
@@ -520,7 +520,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
     expect(result.status).toBe(TicketStatus.RESOLVED);
     expect(mockTicketRepo.updateStatusWithHistory).toHaveBeenCalledWith(
       expect.objectContaining({
-        historyAction: TicketHistoryAction.RESOLVED,
+        historyAction: TicketHistoryAction.STATUS_CHANGED,
       }),
     );
   });
@@ -609,7 +609,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
           createdAt: now,
           updatedAt: now,
           service: { id: 'srv-edu', name: 'آموزش', departmentId: 'dept-edu' },
-          department: { id: 'dept-edu', name: 'آموزش', code: 'EDU', managerId: 'mgr-edu' },
+          department: { id: 'dept-edu', name: 'آموزش', code: 'EDU' },
           history: [],
           feedback: null,
           objection: null,
@@ -689,7 +689,7 @@ describe('Ticket Use Cases (Clean Architecture Application Layer)', () => {
         createdAt: now,
         updatedAt: now,
         service: { id: 'srv-1', name: 'اینترنت', departmentId: 'dept-1' },
-        department: { id: 'dept-1', name: 'فاوا', code: 'IT', managerId: 'mgr-1' },
+        department: { id: 'dept-1', name: 'فاوا', code: 'IT' },
       });
 
       await expect(

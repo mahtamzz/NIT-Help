@@ -189,7 +189,6 @@ describe('Services & Departments IDOR / Mass Assignment Protections', () => {
         name: 'فاوا',
         code: 'IT',
         description: 'فناوری اطلاعات',
-        managerId: 'mgr-1',
         isActive: true,
         _count: { services: 3 },
       },

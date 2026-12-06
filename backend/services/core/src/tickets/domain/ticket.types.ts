@@ -26,7 +26,6 @@ export interface DepartmentSummaryEntity {
   id: string;
   name: string;
   code: string;
-  managerId: string | null;
   isActive?: boolean;
 }
 

@@ -31,7 +31,7 @@ export class DepartmentsController {
   @ApiOperation({ summary: 'ایجاد دپارتمان جدید (فقط مدیر سیستم)' })
   async create(
     @CurrentUser() actor: AuthenticatedUser,
-    @Body() body: { name: string; code: string; description?: string; managerId?: string | null },
+    @Body() body: { name: string; code: string; description?: string },
   ) {
     return this.departmentsService.create(body, actor);
   }
@@ -42,7 +42,7 @@ export class DepartmentsController {
   async update(
     @Param('id') id: string,
     @CurrentUser() actor: AuthenticatedUser,
-    @Body() body: { name?: string; description?: string; managerId?: string | null; isActive?: boolean },
+    @Body() body: { name?: string; description?: string; isActive?: boolean },
   ) {
     return this.departmentsService.update(id, body, actor);
   }

@@ -17,8 +17,6 @@ export interface DepartmentSummary {
   name: string;
   code: string;
   description?: string | null;
-  managerId?: string | null;
-  managerName?: string | null;
   isActive: boolean;
   servicesCount?: number;
   openTicketsCount?: number;

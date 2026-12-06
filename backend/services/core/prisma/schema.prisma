@@ -16,15 +16,6 @@ enum UserRole {
   ADMIN
 }
 
-enum TicketStatus {
-  NEW
-  ASSIGNED
-  IN_PROGRESS
-  WAITING_FOR_REQUESTER
-  RESOLVED
-  CLOSED
-}
-
 enum TicketPriority {
   LOW
   NORMAL
@@ -39,15 +30,25 @@ enum ObjectionStatus {
   REJECTED
 }
 
+// Changing a department or adding a message doesn't necessarily change the ticket's status.
+// Also, STATUS_CHANGED doesn't tell you what the new status is. That's why it needs oldValue
+// and newValue in TicketHistory
+enum TicketStatus {
+  NEW
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_REQUESTER
+  RESOLVED
+  CLOSED
+}
+
 enum TicketHistoryAction {
   CREATED
   STATUS_CHANGED
+  ASSIGNED
   DEPARTMENT_CHANGED
   SERVICE_CHANGED
   MESSAGE_ADDED
-  RESOLVED
-  CLOSED
-  REOPENED
 }
 
 model UserReplica {
@@ -57,11 +58,12 @@ model UserReplica {
   email        String?
   role         UserRole
   departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   isActive     Boolean  @default(true)
   updatedAt    DateTime @updatedAt
 
   serviceResponsibilities ServiceSpecialist[]
-  assignedTickets          Ticket[]
+  assignedTickets         Ticket[]
 
   @@index([departmentId])
   @@index([role])
@@ -73,10 +75,10 @@ model Department {
   name        String
   code        String   @unique
   description String?
-  managerId   String?
   isActive    Boolean  @default(true)
 
   services Service[]
+  users    UserReplica[]
 
   @@index([isActive])
 }
@@ -95,7 +97,6 @@ model ServiceCategory {
   @@index([displayOrder])
 }
 
-
 model Service {
   id                    String          @id @default(uuid())
   name                  String
@@ -108,7 +109,7 @@ model Service {
   targetResolutionHours Int             @default(48)
   isActive              Boolean         @default(true)
 
-  tickets       Ticket[]
+  tickets      Ticket[]
   specialists  ServiceSpecialist[]
 
   @@index([categoryId])
@@ -123,16 +124,15 @@ model ServiceSpecialist {
   createdAt DateTime @default(now())
 
   service Service     @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-
-  user UserReplica @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user    UserReplica @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@id([serviceId, userId])
   @@index([userId, isActive])
 }
 
 model Ticket {
-  id           String         @id @default(uuid())
-  ticketNumber String         @unique
+  id           String   @id @default(uuid())
+  ticketNumber String   @unique
   subject      String
   description  String
 
@@ -153,12 +153,13 @@ model Ticket {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  messages  TicketMessage[]
-  history   TicketHistory[]
-  feedback  TicketFeedback?
+  messages   TicketMessage[]
+  history    TicketHistory[]
+  feedback   TicketFeedback?
   objections TicketObjection[]
 
   @@index([requesterId, createdAt])
+  @@index([requesterId, status, createdAt])
   @@index([serviceId, status, createdAt])
   @@index([assignedToId, status])
   @@index([status, createdAt])
@@ -174,16 +175,15 @@ model TicketMessage {
   isInternal Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  @@index([ticketId])
+  @@index([ticketId, createdAt])
   @@index([authorId])
   @@index([isInternal])
-  @@index([createdAt])
 }
 
 model TicketHistory {
-  id        String              @id @default(uuid())
+  id        String   @id @default(uuid())
   ticketId  String
-  ticket    Ticket              @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
 
   actorId   String
   action    TicketHistoryAction

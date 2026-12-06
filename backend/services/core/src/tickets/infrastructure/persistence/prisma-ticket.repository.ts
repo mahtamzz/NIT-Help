@@ -30,7 +30,7 @@ import {
 
 @Injectable()
 export class PrismaTicketRepository implements TicketRepositoryPort {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private toTicketEntity(row: any): TicketEntity {
     return {
@@ -55,13 +55,12 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       id: row.service?.departmentId || '',
       name: '',
       code: '',
-      managerId: null,
     };
 
     const responsibleSpecialistIds: string[] = Array.isArray(row.service?.specialists)
       ? row.service.specialists
-          .filter((s: any) => s.isActive && s.user?.isActive !== false)
-          .map((s: any) => s.userId)
+        .filter((s: any) => s.isActive && s.user?.isActive !== false)
+        .map((s: any) => s.userId)
       : [];
 
     const firstObjection = Array.isArray(row.objections)
@@ -72,28 +71,28 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
       ...this.toTicketEntity(row),
       service: row.service
         ? {
-            id: row.service.id,
-            name: row.service.name,
-            departmentId: row.service.departmentId,
-            category: row.service.category ?? null,
-          }
+          id: row.service.id,
+          name: row.service.name,
+          departmentId: row.service.departmentId,
+          category: row.service.category ?? null,
+        }
         : { id: row.serviceId, name: '', departmentId: '' },
       department,
       responsibleSpecialistIds,
       feedback: row.feedback ?? null,
       objection: firstObjection
         ? {
-            ...firstObjection,
-            status: firstObjection.status as ObjectionStatus,
-          }
+          ...firstObjection,
+          status: firstObjection.status as ObjectionStatus,
+        }
         : null,
       history: Array.isArray(row.history)
         ? row.history.map((h: any) => ({
-            ...h,
-            action: h.action as TicketHistoryAction,
-            oldValue: (h.oldValue as Record<string, any> | null) ?? null,
-            newValue: (h.newValue as Record<string, any> | null) ?? null,
-          }))
+          ...h,
+          action: h.action as TicketHistoryAction,
+          oldValue: (h.oldValue as Record<string, any> | null) ?? null,
+          newValue: (h.newValue as Record<string, any> | null) ?? null,
+        }))
         : undefined,
     };
   }
@@ -308,7 +307,7 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
               name: true,
               departmentId: true,
               department: {
-                select: { id: true, name: true, code: true, managerId: true },
+                select: { id: true, name: true, code: true },
               },
             },
           },
@@ -443,7 +442,7 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         data: {
           ticketId: input.ticketId,
           actorId: input.actorId,
-          action: PrismaTicketHistoryAction.STATUS_CHANGED,
+          action: PrismaTicketHistoryAction.ASSIGNED,
           oldValue: {
             status: input.oldStatus,
             assignedToId: null,
@@ -519,7 +518,7 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
   async findDepartmentById(id: string): Promise<DepartmentSummaryEntity | null> {
     return this.prisma.department.findUnique({
       where: { id },
-      select: { id: true, name: true, code: true, managerId: true },
+      select: { id: true, name: true, code: true },
     });
   }
 
@@ -625,7 +624,7 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         data: {
           ticketId: input.ticketId,
           actorId: input.actorId,
-          action: PrismaTicketHistoryAction.STATUS_CHANGED,
+          action: PrismaTicketHistoryAction.ASSIGNED,
           oldValue: {
             status: input.oldStatus,
             assignedToId: input.oldAssigneeId,
@@ -670,7 +669,7 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         if (current.assignedToId === null) {
           const nextStatus =
             current.status === PrismaTicketStatus.NEW ||
-            current.status === PrismaTicketStatus.ASSIGNED
+              current.status === PrismaTicketStatus.ASSIGNED
               ? PrismaTicketStatus.IN_PROGRESS
               : current.status;
 
@@ -857,9 +856,7 @@ export class PrismaTicketRepository implements TicketRepositoryPort {
         data: {
           ticketId: input.ticketId,
           actorId: input.actorId,
-          action: input.reopenTicket
-            ? PrismaTicketHistoryAction.REOPENED
-            : PrismaTicketHistoryAction.STATUS_CHANGED,
+          action: PrismaTicketHistoryAction.STATUS_CHANGED,
           oldValue: input.reopenTicket ? { status: currentTicket.status } : undefined,
           newValue: input.reopenTicket
             ? { status: TicketStatus.IN_PROGRESS, objectionStatus: input.status }

@@ -42,6 +42,21 @@ export class OpsEventsConsumer implements OnModuleInit {
     );
   }
 
+  private async findDepartmentManagerIds(departmentId?: string): Promise<string[]> {
+    if (!departmentId) {
+      return [];
+    }
+    const managers = await this.prisma.userAnalytics.findMany({
+      where: {
+        departmentId,
+        role: UserRole.MANAGER,
+        isActive: true,
+      },
+      select: { userId: true },
+    });
+    return managers.map((m) => m.userId);
+  }
+
   private async upsertTicketProjection(ticket: TicketEventSnapshot) {
     await this.prisma.ticketAnalytics.upsert({
       where: { ticketId: ticket.id },
@@ -131,9 +146,14 @@ export class OpsEventsConsumer implements OnModuleInit {
           }
         }
 
-        if (ticket.departmentManagerId && !notifiedStaff.has(ticket.departmentManagerId)) {
+        const managerIds = await this.findDepartmentManagerIds(ticket.departmentId);
+        for (const managerId of managerIds) {
+          if (!managerId || managerId === p.actor?.id || notifiedStaff.has(managerId)) {
+            continue;
+          }
+          notifiedStaff.add(managerId);
           await this.notificationsService.createNotification({
-            recipientId: ticket.departmentManagerId,
+            recipientId: managerId,
             ticketId: ticket.id,
             type: NotificationType.TICKET_CREATED,
             title: 'تیکت جدید دریافت شد',
@@ -257,9 +277,10 @@ export class OpsEventsConsumer implements OnModuleInit {
 
       case EVENT_PATTERNS.TICKET_OBJECTION_SUBMITTED: {
         const ticket: TicketEventSnapshot = p.ticket;
-        if (ticket.departmentManagerId) {
+        const managerIds = await this.findDepartmentManagerIds(ticket.departmentId);
+        for (const managerId of managerIds) {
           await this.notificationsService.createNotification({
-            recipientId: ticket.departmentManagerId,
+            recipientId: managerId,
             ticketId: ticket.id,
             type: NotificationType.OBJECTION_SUBMITTED,
             title: 'ثبت اعتراض جدید',

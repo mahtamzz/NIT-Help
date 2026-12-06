@@ -21,7 +21,6 @@ export function toTicketEventSnapshot(
     serviceName,
     departmentId: department?.id || '',
     departmentName: department?.name || '',
-    departmentManagerId: department?.managerId || null,
     assignedToId: ticket.assignedToId || null,
     responsibleSpecialistIds,
     createdAt: ticket.createdAt.toISOString(),

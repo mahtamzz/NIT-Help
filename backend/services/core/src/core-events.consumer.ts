@@ -30,6 +30,16 @@ export class CoreEventsConsumer implements OnModuleInit {
         ) {
           const u = event.payload;
           if (!u?.id) return;
+          let validDepartmentId: string | null = u.departmentId ?? null;
+          if (validDepartmentId) {
+            const dept = await this.prisma.department.findUnique({
+              where: { id: validDepartmentId },
+              select: { id: true },
+            });
+            if (!dept) {
+              validDepartmentId = null;
+            }
+          }
           await this.prisma.userReplica.upsert({
             where: { id: u.id },
             update: {
@@ -37,7 +47,7 @@ export class CoreEventsConsumer implements OnModuleInit {
               nationalId: u.nationalId ?? null,
               email: u.email ?? null,
               role: u.role as UserRole,
-              departmentId: u.departmentId ?? null,
+              departmentId: validDepartmentId,
               isActive: u.isActive ?? true,
             },
             create: {
@@ -46,7 +56,7 @@ export class CoreEventsConsumer implements OnModuleInit {
               nationalId: u.nationalId ?? null,
               email: u.email ?? null,
               role: u.role as UserRole,
-              departmentId: u.departmentId ?? null,
+              departmentId: validDepartmentId,
               isActive: u.isActive ?? true,
             },
           });

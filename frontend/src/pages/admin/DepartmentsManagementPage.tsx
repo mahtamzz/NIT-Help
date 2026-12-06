@@ -20,7 +20,6 @@ export const DepartmentsManagementPage: React.FC = () => {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
-  const [managerId, setManagerId] = useState<string>('');
   const [isActive, setIsActive] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -33,15 +32,6 @@ export const DepartmentsManagementPage: React.FC = () => {
     },
   });
 
-  // Fetch specialists for manager dropdown
-  const { data: specialists } = useQuery({
-    queryKey: ['admin-specialists-dropdown'],
-    queryFn: async () => {
-      const res = await api.get('/users/specialists');
-      return res.data;
-    },
-  });
-
   // Create mutation
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -49,7 +39,6 @@ export const DepartmentsManagementPage: React.FC = () => {
         name: name.trim(),
         code: code.trim(),
         description: description.trim() || undefined,
-        managerId: managerId || null,
       });
       return res.data;
     },
@@ -69,7 +58,6 @@ export const DepartmentsManagementPage: React.FC = () => {
       const res = await api.patch(`/departments/${editingDept.id}`, {
         name: name.trim(),
         description: description.trim() || undefined,
-        managerId: managerId || null,
         isActive,
       });
       return res.data;
@@ -89,7 +77,6 @@ export const DepartmentsManagementPage: React.FC = () => {
     setName('');
     setCode('');
     setDescription('');
-    setManagerId('');
     setIsActive(true);
     setFormError(null);
   };
@@ -99,7 +86,6 @@ export const DepartmentsManagementPage: React.FC = () => {
     setName(d.name);
     setCode(d.code);
     setDescription(d.description || '');
-    setManagerId(d.managerId || '');
     setIsActive(d.isActive);
     setFormError(null);
     setEditModalOpen(true);
@@ -162,14 +148,7 @@ export const DepartmentsManagementPage: React.FC = () => {
               </CardHeader>
 
               <CardContent className="p-5 pt-0 space-y-2.5 text-xs">
-                <div className="pt-2 border-t border-border flex items-center justify-between text-muted-foreground">
-                  <span>مدیر واحد:</span>
-                  <span className="font-semibold text-foreground">
-                    {d.managerName || 'تعیین نشده'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-2 text-center">
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border text-center">
                   <div className="p-2 rounded-lg bg-muted/40 border border-border">
                     <span className="text-[10px] text-muted-foreground block">کارشناسان</span>
                     <span className="font-black text-foreground text-sm">
@@ -233,21 +212,6 @@ export const DepartmentsManagementPage: React.FC = () => {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-bold">مدیر دپارتمان</label>
-            <select
-              value={managerId}
-              onChange={(e) => setManagerId(e.target.value)}
-              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-xs"
-            >
-              <option value="">-- بدون مدیر انتخابی --</option>
-              {(specialists || []).map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.fullName} ({s.departmentName || 'بدون دپارتمان'})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
             <label className="text-xs font-bold">شرح فعالیت‌های واحد</label>
             <Textarea
               rows={3}
@@ -273,7 +237,7 @@ export const DepartmentsManagementPage: React.FC = () => {
       <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
         <DialogHeader>
           <DialogTitle>ویرایش مشخصات دپارتمان</DialogTitle>
-          <DialogDescription>تغییر نام، مدیر مسئول یا وضعیت فعال دپارتمان</DialogDescription>
+          <DialogDescription>تغییر نام، شرح یا وضعیت فعال دپارتمان</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           {formError && (
@@ -284,21 +248,6 @@ export const DepartmentsManagementPage: React.FC = () => {
           <div className="space-y-1.5">
             <label className="text-xs font-bold">نام دپارتمان</label>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold">مدیر دپارتمان</label>
-            <select
-              value={managerId}
-              onChange={(e) => setManagerId(e.target.value)}
-              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-xs"
-            >
-              <option value="">-- بدون مدیر انتخابی --</option>
-              {(specialists || []).map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.fullName}
-                </option>
-              ))}
-            </select>
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-bold">شرح واحد</label>

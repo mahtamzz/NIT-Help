@@ -87,26 +87,16 @@ async function main() {
     },
   ];
 
-  for (const u of userReplicas) {
-    await prisma.userReplica.upsert({
-      where: { id: u.id },
-      update: { ...u, isActive: true },
-      create: { ...u, isActive: true },
-    });
-  }
-
   const itDept = await prisma.department.upsert({
     where: { code: 'IT' },
     update: {
       name: 'مرکز فناوری اطلاعات و ارتباطات',
-      managerId: SEED_IDS.USERS.IT_MANAGER,
     },
     create: {
       id: SEED_IDS.DEPARTMENTS.IT,
       name: 'مرکز فناوری اطلاعات و ارتباطات',
       code: 'IT',
       description: 'پشتیبانی شبکه، سامانه‌های جامع دانشگاهی، اکانت‌های کاربری و سرورها',
-      managerId: SEED_IDS.USERS.IT_MANAGER,
       isActive: true,
     },
   });
@@ -115,14 +105,12 @@ async function main() {
     where: { code: 'EDU' },
     update: {
       name: 'معاونت آموزشی و تحصیلات تکمیلی',
-      managerId: SEED_IDS.USERS.EDU_MANAGER,
     },
     create: {
       id: SEED_IDS.DEPARTMENTS.EDU,
       name: 'معاونت آموزشی و تحصیلات تکمیلی',
       code: 'EDU',
       description: 'امور ثبت‌نام، فارغ‌التحصیلی، نظام وظیفه، انتخاب واحد و گواهی‌های آموزشی',
-      managerId: SEED_IDS.USERS.EDU_MANAGER,
       isActive: true,
     },
   });
@@ -131,17 +119,23 @@ async function main() {
     where: { code: 'FAC' },
     update: {
       name: 'اداره پشتیبانی، فنی و تأسیسات',
-      managerId: SEED_IDS.USERS.FAC_MANAGER,
     },
     create: {
       id: SEED_IDS.DEPARTMENTS.FAC,
       name: 'اداره پشتیبانی، فنی و تأسیسات',
       code: 'FAC',
       description: 'تعمیرات ابنیه و تجهیزات، روشنایی، سرمایش و گرمایش، و خدمات عمومی',
-      managerId: SEED_IDS.USERS.FAC_MANAGER,
       isActive: true,
     },
   });
+
+  for (const u of userReplicas) {
+    await prisma.userReplica.upsert({
+      where: { id: u.id },
+      update: { ...u, isActive: true },
+      create: { ...u, isActive: true },
+    });
+  }
 
   const itCategory = await prisma.serviceCategory.upsert({
     where: { id: SEED_IDS.CATEGORIES.IT },
@@ -331,7 +325,7 @@ async function main() {
         {
           ticketId: t1.id,
           actorId: SEED_IDS.USERS.IT_SPECIALIST,
-          action: TicketHistoryAction.STATUS_CHANGED,
+          action: TicketHistoryAction.ASSIGNED,
           oldValue: { status: TicketStatus.NEW, assignedToId: null },
           newValue: { status: TicketStatus.ASSIGNED, assignedToId: SEED_IDS.USERS.IT_SPECIALIST },
           note: 'تیکت توسط کارشناس شبکه پذیرفته شد',

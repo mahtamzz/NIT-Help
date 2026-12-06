@@ -125,7 +125,6 @@ export const CreateDepartmentSchema = z.object({
   name: z.string().min(2, 'نام واحد الزامی است'),
   code: z.string().min(2, 'کد واحد الزامی است').max(20),
   description: z.string().optional(),
-  managerId: z.string().uuid().optional().nullable(),
 });
 
 export type CreateDepartmentDto = z.infer<typeof CreateDepartmentSchema>;

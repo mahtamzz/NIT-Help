@@ -89,7 +89,6 @@ export interface DepartmentSyncPayload {
   id: string;
   name: string;
   code: string;
-  managerId: string | null;
   isActive: boolean;
   actorId?: string;
 }
@@ -105,7 +104,6 @@ export interface TicketEventSnapshot {
   serviceName: string;
   departmentId: string;
   departmentName: string;
-  departmentManagerId: string | null;
   assignedToId: string | null;
   responsibleSpecialistIds?: string[];
   createdAt: string;
