@@ -51,11 +51,9 @@ model Notification {
   type        NotificationType
   title       String
   message     String
-  isRead      Boolean          @default(false)
   createdAt   DateTime         @default(now())
 
   @@index([recipientId])
-  @@index([isRead])
   @@index([createdAt])
 }
 
@@ -77,18 +75,13 @@ model AuditLog {
 }
 
 model TicketAnalytics {
-  ticketId       String         @id
-  ticketNumber   String         @unique
-  departmentId   String
-  departmentName String
-  serviceId      String
-  assignedToId   String?
-  status         TicketStatus
-  priority       TicketPriority
-  createdAt      DateTime
-  resolvedAt     DateTime?
-  closedAt       DateTime?
-  updatedAt      DateTime
+  ticketId     String         @id
+  departmentId String
+  assignedToId String?
+  status       TicketStatus
+  priority     TicketPriority
+  createdAt    DateTime
+  resolvedAt   DateTime?
 
   @@index([departmentId])
   @@index([assignedToId])

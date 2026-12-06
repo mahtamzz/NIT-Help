@@ -61,30 +61,20 @@ export class OpsEventsConsumer implements OnModuleInit {
     await this.prisma.ticketAnalytics.upsert({
       where: { ticketId: ticket.id },
       update: {
-        ticketNumber: ticket.ticketNumber,
         departmentId: ticket.departmentId,
-        departmentName: ticket.departmentName,
-        serviceId: ticket.serviceId,
         assignedToId: ticket.assignedToId,
         status: ticket.status as TicketStatus,
         priority: ticket.priority as TicketPriority,
         resolvedAt: ticket.resolvedAt ? new Date(ticket.resolvedAt) : null,
-        closedAt: ticket.closedAt ? new Date(ticket.closedAt) : null,
-        updatedAt: new Date(ticket.updatedAt),
       },
       create: {
         ticketId: ticket.id,
-        ticketNumber: ticket.ticketNumber,
         departmentId: ticket.departmentId,
-        departmentName: ticket.departmentName,
-        serviceId: ticket.serviceId,
         assignedToId: ticket.assignedToId,
         status: ticket.status as TicketStatus,
         priority: ticket.priority as TicketPriority,
         createdAt: new Date(ticket.createdAt),
         resolvedAt: ticket.resolvedAt ? new Date(ticket.resolvedAt) : null,
-        closedAt: ticket.closedAt ? new Date(ticket.closedAt) : null,
-        updatedAt: new Date(ticket.updatedAt),
       },
     });
   }

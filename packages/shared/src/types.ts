@@ -152,7 +152,6 @@ export interface NotificationSummary {
   type: NotificationType;
   title: string;
   message: string;
-  isRead: boolean;
   createdAt: string;
 }
 

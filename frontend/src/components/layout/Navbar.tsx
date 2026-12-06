@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useTheme } from '@/hooks/useTheme';
 import { RoleLabelsPersian, UserRole } from '@nit-help/shared';
-import { toPersianDigits } from '@/lib/utils';
 import { StudentEmailDialog } from '@/components/StudentEmailDialog';
 import {
   Menu,
@@ -38,7 +37,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
     refetchInterval: 30000,
   });
 
-  const unreadCount = notifData?.unreadCount || 0;
   const recentNotifications = notifData?.data || [];
 
   return (
@@ -83,11 +81,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
             title="اعلان‌ها"
           >
             <Bell className="h-4 w-4" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white shadow-xs">
-                {toPersianDigits(unreadCount)}
-              </span>
-            )}
           </button>
 
           {showNotifications && (
@@ -122,9 +115,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
                       >
                         <div className="flex items-center justify-between font-semibold text-foreground">
                           <span>{n.title}</span>
-                          {!n.isRead && (
-                            <span className="h-2 w-2 rounded-full bg-primary" />
-                          )}
                         </div>
                         <p className="text-muted-foreground text-[11px] leading-relaxed">
                           {n.message}

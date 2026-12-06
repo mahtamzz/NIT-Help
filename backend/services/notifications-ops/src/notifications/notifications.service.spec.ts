@@ -1,4 +1,4 @@
-import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotificationType } from '../../node_modules/.prisma/ops-client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,8 +10,7 @@ describe('NotificationsService (Email Dispatch)', () => {
   const mockPrisma = {
     notification: {
       create: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
+      findMany: jest.fn(),
     },
     userAnalytics: {
       findUnique: jest.fn(),
@@ -74,33 +73,37 @@ describe('NotificationsService (Email Dispatch)', () => {
     );
   });
 
-  it('rejects marking another user notification as read with ForbiddenException and missing notification with NotFoundException', async () => {
-    mockPrisma.notification.findUnique.mockResolvedValueOnce(null);
-    await expect(service.markAsRead('n-missing', 'stu-1')).rejects.toThrow(
-      NotFoundException,
-    );
+  it('scopes getUserNotifications strictly to the current user and clamps limit', async () => {
+    const createdAt = new Date();
+    mockPrisma.notification.findMany.mockResolvedValue([
+      {
+        id: 'n-own',
+        recipientId: 'stu-1',
+        ticketId: 't-1',
+        type: NotificationType.STATUS_CHANGED,
+        title: 'به‌روزرسانی تیکت',
+        message: 'وضعیت تغییر کرد.',
+        createdAt,
+      },
+    ]);
 
-    mockPrisma.notification.findUnique.mockResolvedValueOnce({
-      id: 'n-other',
-      recipientId: 'stu-2',
-    });
-    await expect(service.markAsRead('n-other', 'stu-1')).rejects.toThrow(
-      ForbiddenException,
-    );
-    expect(mockPrisma.notification.update).not.toHaveBeenCalled();
+    const res = await service.getUserNotifications('stu-1', 500);
 
-    mockPrisma.notification.findUnique.mockResolvedValueOnce({
-      id: 'n-own',
-      recipientId: 'stu-1',
+    expect(mockPrisma.notification.findMany).toHaveBeenCalledWith({
+      where: { recipientId: 'stu-1' },
+      take: 100,
+      orderBy: { createdAt: 'desc' },
     });
-    mockPrisma.notification.update.mockResolvedValueOnce({
-      id: 'n-own',
-      isRead: true,
-    });
-    await service.markAsRead('n-own', 'stu-1');
-    expect(mockPrisma.notification.update).toHaveBeenCalledWith({
-      where: { id: 'n-own' },
-      data: { isRead: true },
-    });
+    expect(res).toEqual([
+      {
+        id: 'n-own',
+        recipientId: 'stu-1',
+        ticketId: 't-1',
+        type: NotificationType.STATUS_CHANGED,
+        title: 'به‌روزرسانی تیکت',
+        message: 'وضعیت تغییر کرد.',
+        createdAt: createdAt.toISOString(),
+      },
+    ]);
   });
 });

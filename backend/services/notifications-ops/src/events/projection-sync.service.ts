@@ -67,30 +67,20 @@ export class ProjectionSyncService implements OnModuleInit {
       await this.prisma.ticketAnalytics.upsert({
         where: { ticketId: t.ticketId },
         update: {
-          ticketNumber: t.ticketNumber,
           departmentId: t.departmentId,
-          departmentName: t.departmentName,
-          serviceId: t.serviceId,
           assignedToId: t.assignedToId,
           status: t.status as TicketStatus,
           priority: t.priority as TicketPriority,
           resolvedAt: t.resolvedAt ? new Date(t.resolvedAt) : null,
-          closedAt: t.closedAt ? new Date(t.closedAt) : null,
-          updatedAt: new Date(t.updatedAt),
         },
         create: {
           ticketId: t.ticketId,
-          ticketNumber: t.ticketNumber,
           departmentId: t.departmentId,
-          departmentName: t.departmentName,
-          serviceId: t.serviceId,
           assignedToId: t.assignedToId,
           status: t.status as TicketStatus,
           priority: t.priority as TicketPriority,
           createdAt: new Date(t.createdAt),
           resolvedAt: t.resolvedAt ? new Date(t.resolvedAt) : null,
-          closedAt: t.closedAt ? new Date(t.closedAt) : null,
-          updatedAt: new Date(t.updatedAt),
         },
       });
     }
