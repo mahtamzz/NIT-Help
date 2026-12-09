@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AuthenticatedUser,
@@ -14,13 +15,40 @@ import { UserRole as SharedUserRole } from '@nit-help/shared';
 import * as bcrypt from 'bcrypt';
 import { UserRole } from '.prisma/iam-client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuthCacheService } from '../redis/auth-cache.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventBus: EventBusService,
+    @Optional() private readonly authCache?: AuthCacheService,
   ) {}
+
+  private async invalidateUserAuthCache(
+    userId: string,
+    revokeTokens: boolean,
+  ): Promise<void> {
+    await this.authCache?.invalidateUserSessionState(userId);
+
+    if (!revokeTokens || !this.prisma.refreshToken?.findMany) {
+      return;
+    }
+
+    const now = new Date();
+    const activeTokens = await this.prisma.refreshToken.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: now } },
+      select: { id: true, userId: true, tokenHash: true, expiresAt: true },
+    });
+
+    if (activeTokens.length > 0) {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await this.authCache?.revokeRefreshTokensBatch(activeTokens, now);
+    }
+  }
 
   private async getDepartmentNameMap(departmentIds: Array<string | null | undefined>) {
     const ids = Array.from(new Set(departmentIds.filter((id): id is string => Boolean(id))));
@@ -367,6 +395,12 @@ export class UsersService {
       data: updateData,
     });
 
+    const shouldRevokeTokens =
+      data.isActive === false ||
+      Boolean(data.password) ||
+      (data.role !== undefined && data.role !== existing.role);
+    await this.invalidateUserAuthCache(id, shouldRevokeTokens);
+
     const deptMap = await this.getDepartmentNameMap([updated.departmentId]);
     const formatted = this.formatUser(updated, deptMap);
 
@@ -405,6 +439,8 @@ export class UsersService {
       data: { email: normalizedEmail },
     });
 
+    await this.invalidateUserAuthCache(userId, false);
+
     const deptMap = await this.getDepartmentNameMap([updated.departmentId]);
     const formatted = this.formatUser(updated, deptMap);
 
@@ -428,6 +464,8 @@ export class UsersService {
       data: { emailPromptDismissed: true },
     });
 
+    await this.invalidateUserAuthCache(userId, false);
+
     return { emailPromptDismissed: updated.emailPromptDismissed };
   }
 
@@ -440,6 +478,8 @@ export class UsersService {
       where: { id },
       data: { isActive: !existing.isActive },
     });
+
+    await this.invalidateUserAuthCache(id, !updated.isActive);
 
     const deptMap = await this.getDepartmentNameMap([updated.departmentId]);
     const formatted = this.formatUser(updated, deptMap);

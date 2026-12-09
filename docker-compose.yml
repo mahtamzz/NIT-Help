@@ -43,6 +43,19 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: nit-help-redis
+    restart: always
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   iam:
     build:
       context: .
@@ -59,6 +72,8 @@ services:
       IAM_TCP_PORT: 4101
       DATABASE_URL: postgresql://postgres:password123@postgres:5432/nit_help?schema=iam
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      REDIS_SESSION_TTL_SECONDS: ${REDIS_SESSION_TTL_SECONDS:-900}
       CORE_TCP_HOST: core
       CORE_TCP_PORT: 4102
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-nit_help_jwt_access_super_secret_key_2026_secure!}
@@ -74,6 +89,8 @@ services:
       postgres:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   core:

@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import {
   DepartmentSyncPayload,
   DomainEvent,
@@ -7,6 +7,7 @@ import {
   RMQ_QUEUES,
 } from '@nit-help/microservice-common';
 import { PrismaService } from './prisma/prisma.service';
+import { AuthCacheService } from './redis/auth-cache.service';
 
 @Injectable()
 export class IamEventsConsumer implements OnModuleInit {
@@ -15,6 +16,7 @@ export class IamEventsConsumer implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventBus: EventBusService,
+    @Optional() private readonly authCache?: AuthCacheService,
   ) {}
 
   async onModuleInit() {
@@ -42,6 +44,17 @@ export class IamEventsConsumer implements OnModuleInit {
               isActive: dept.isActive ?? true,
             },
           });
+
+          if (event.eventType === EVENT_PATTERNS.DEPARTMENT_UPDATED && this.authCache) {
+            const affectedUsers = await this.prisma.user.findMany({
+              where: { departmentId: dept.id },
+              select: { id: true },
+            });
+            await this.authCache.invalidateUsersSessionState(
+              affectedUsers.map((u) => u.id),
+            );
+          }
+
           this.logger.debug(`Synced department replica ${dept.id} (${dept.name})`);
         }
       },

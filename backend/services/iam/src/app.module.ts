@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module';
 import { IamEventsConsumer } from './iam-events.consumer';
 import { IamRpcController } from './iam-rpc.controller';
 import { PrismaModule } from './prisma/prisma.module';
+import { RedisModule } from './redis/redis.module';
 import { UsersModule } from './users/users.module';
 
 const HealthController = createHealthController('iam');
@@ -19,6 +20,7 @@ const HealthController = createHealthController('iam');
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    RedisModule,
     EventBusModule,
     AuthModule,
     UsersModule,

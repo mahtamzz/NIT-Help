@@ -11,6 +11,7 @@ import {
 import { UserRole as SharedUserRole } from '@nit-help/shared';
 import { UserRole } from '../../node_modules/.prisma/iam-client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuthCacheService } from '../redis/auth-cache.service';
 import { UsersService } from './users.service';
 
 describe('UsersService (IAM Microservice)', () => {
@@ -25,6 +26,10 @@ describe('UsersService (IAM Microservice)', () => {
       create: jest.fn(),
       update: jest.fn(),
     },
+    refreshToken: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
     departmentReplica: {
       findMany: jest.fn().mockResolvedValue([]),
     },
@@ -34,12 +39,18 @@ describe('UsersService (IAM Microservice)', () => {
     publish: jest.fn(),
   };
 
+  const mockAuthCache = {
+    invalidateUserSessionState: jest.fn(),
+    revokeRefreshTokensBatch: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: EventBusService, useValue: mockEventBus },
+        { provide: AuthCacheService, useValue: mockAuthCache },
       ],
     }).compile();
 
@@ -261,6 +272,87 @@ describe('UsersService (IAM Microservice)', () => {
           role: 'SUPERUSER' as UserRole,
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Redis Cache Invalidation on User Mutations', () => {
+    it('invalidates user session cache and revokes active refresh tokens when deactivating user', async () => {
+      const expiresAt = new Date(Date.now() + 60_000);
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'stu-1',
+        fullName: 'علی اکبری',
+        nationalId: '0010000008',
+        email: null,
+        emailPromptDismissed: false,
+        role: UserRole.STUDENT,
+        departmentId: null,
+        isActive: true,
+      });
+      mockPrisma.user.update.mockResolvedValue({
+        id: 'stu-1',
+        fullName: 'علی اکبری',
+        nationalId: '0010000008',
+        email: null,
+        emailPromptDismissed: false,
+        role: UserRole.STUDENT,
+        departmentId: null,
+        isActive: false,
+      });
+      mockPrisma.refreshToken.findMany.mockResolvedValue([
+        { id: 'sid-1', userId: 'stu-1', tokenHash: 'hash-1', expiresAt },
+      ]);
+      mockPrisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.toggleStatus('stu-1', {
+        id: 'admin-1',
+        nationalId: '0010000001',
+        email: 'admin@nit.ac.ir',
+        fullName: 'ادمین',
+        role: SharedUserRole.ADMIN,
+        departmentId: null,
+      });
+
+      expect(result.isActive).toBe(false);
+      expect(mockAuthCache.invalidateUserSessionState).toHaveBeenCalledWith('stu-1');
+      expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 'stu-1', revokedAt: null },
+        }),
+      );
+      expect(mockAuthCache.revokeRefreshTokensBatch).toHaveBeenCalledWith(
+        [{ id: 'sid-1', userId: 'stu-1', tokenHash: 'hash-1', expiresAt }],
+        expect.any(Date),
+      );
+    });
+
+    it('invalidates user session cache when updating email or dismissing email prompt', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'stu-1',
+        fullName: 'علی اکبری',
+        nationalId: '0010000008',
+        email: null,
+        emailPromptDismissed: false,
+        role: UserRole.STUDENT,
+        departmentId: null,
+        isActive: true,
+      });
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+      mockPrisma.user.update.mockResolvedValue({
+        id: 'stu-1',
+        fullName: 'علی اکبری',
+        nationalId: '0010000008',
+        email: 'new@nit.ac.ir',
+        emailPromptDismissed: true,
+        role: UserRole.STUDENT,
+        departmentId: null,
+        isActive: true,
+      });
+
+      await service.updateOwnEmail('stu-1', 'new@nit.ac.ir');
+      await service.dismissEmailPrompt('stu-1');
+
+      expect(mockAuthCache.invalidateUserSessionState).toHaveBeenCalledTimes(2);
+      expect(mockAuthCache.invalidateUserSessionState).toHaveBeenCalledWith('stu-1');
     });
   });
 });

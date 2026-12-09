@@ -20,6 +20,10 @@ import { createHash, randomUUID } from 'crypto';
 import { Response } from 'express';
 import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuthCacheService, CachedUserSessionState } from '../redis/auth-cache.service';
+import { parseDurationToMs } from '../redis/duration.util';
+
+const DEFAULT_REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -28,10 +32,132 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly eventBus: EventBusService,
     @Optional() @Inject('CORE_CLIENT') private readonly coreClient?: ClientProxy,
+    @Optional() private readonly authCache?: AuthCacheService,
   ) {}
 
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
+  }
+
+  private getRefreshTtlMs(): number {
+    return this.authCache
+      ? this.authCache.getRefreshTtlMs()
+      : parseDurationToMs(process.env.JWT_REFRESH_EXPIRES_IN, DEFAULT_REFRESH_TTL_MS);
+  }
+
+  private toAuthenticatedUser(state: CachedUserSessionState): AuthenticatedUser {
+    return {
+      id: state.id,
+      nationalId: state.nationalId,
+      email: state.email ?? null,
+      fullName: state.fullName,
+      role: state.role,
+      departmentId: state.departmentId ?? null,
+      departmentName: state.departmentName ?? null,
+      emailPromptDismissed: state.emailPromptDismissed ?? false,
+    };
+  }
+
+  /**
+   * Cache-Aside loader for user session state.
+   * PostgreSQL remains the source of truth on Cache Miss or Redis unavailability.
+   */
+  private async getUserSessionState(userId: string): Promise<CachedUserSessionState> {
+    const cached = await this.authCache?.getUserSessionState(userId);
+    if (cached?.hit) {
+      return cached.data;
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('حساب کاربری یافت نشد یا غیرفعال است');
+    }
+
+    const departmentName = await this.resolveDepartmentName(user.departmentId);
+    const state: Omit<CachedUserSessionState, 'cachedAt'> = {
+      id: user.id,
+      nationalId: user.nationalId,
+      email: user.email ?? null,
+      fullName: user.fullName,
+      role: user.role as UserRole,
+      isActive: Boolean(user.isActive),
+      departmentId: user.departmentId ?? null,
+      departmentName,
+      emailPromptDismissed: user.emailPromptDismissed ?? false,
+    };
+
+    await this.authCache?.setUserSessionState(userId, state);
+    return { ...state, cachedAt: new Date().toISOString() };
+  }
+
+  private async cacheRevokedTokenAndSession(params: {
+    tokenHash: string;
+    userId: string;
+    sessionId?: string | null;
+    expiresAt: Date;
+    revokedAt?: Date;
+  }): Promise<void> {
+    if (!this.authCache) {
+      return;
+    }
+    const revokedAt = params.revokedAt ?? new Date();
+    const tasks: Promise<void>[] = [
+      this.authCache.setRefreshTokenRevoked(params.tokenHash, {
+        userId: params.userId,
+        sessionId: params.sessionId,
+        expiresAt: params.expiresAt,
+        revokedAt,
+      }),
+    ];
+    if (params.sessionId) {
+      tasks.push(
+        this.authCache.setSessionRevoked(params.sessionId, {
+          userId: params.userId,
+          expiresAt: params.expiresAt,
+          revokedAt,
+        }),
+      );
+    }
+    await Promise.all(tasks);
+  }
+
+  /**
+   * Verifies session revocation state using Redis Cache-Aside with PostgreSQL as source of truth.
+   * On Cache Miss (e.g. Redis restart/eviction), always falls back to PostgreSQL so revoked sessions
+   * can never become valid again.
+   */
+  private async assertSessionNotRevoked(sessionId: string): Promise<void> {
+    const now = new Date();
+    const cached = await this.authCache?.getSessionStatus(sessionId);
+    if (cached?.hit) {
+      if (cached.data.status === 'REVOKED' || new Date(cached.data.expiresAt) <= now) {
+        throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
+      }
+      return;
+    }
+
+    const tokenRecord = await this.prisma.refreshToken.findUnique({
+      where: { id: sessionId },
+    });
+
+    if (!tokenRecord || tokenRecord.revokedAt !== null || tokenRecord.expiresAt <= now) {
+      if (tokenRecord && tokenRecord.expiresAt > now) {
+        await this.authCache?.setSessionRevoked(sessionId, {
+          userId: tokenRecord.userId,
+          expiresAt: tokenRecord.expiresAt,
+          revokedAt: tokenRecord.revokedAt ?? now,
+        });
+      }
+      throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
+    }
+
+    await this.authCache?.setSessionActive(sessionId, {
+      userId: tokenRecord.userId,
+      expiresAt: tokenRecord.expiresAt,
+    });
   }
 
   private async resolveDepartmentName(departmentId?: string | null): Promise<string | null> {
@@ -108,8 +234,12 @@ export class AuthService {
   }
 
   async login(user: any, res: Response) {
-    const departmentName = await this.resolveDepartmentName(user.departmentId);
+    const departmentName =
+      user.departmentName !== undefined
+        ? user.departmentName
+        : await this.resolveDepartmentName(user.departmentId);
 
+    const sessionId = randomUUID();
     const payload = {
       sub: user.id,
       nationalId: user.nationalId,
@@ -119,6 +249,7 @@ export class AuthService {
       departmentId: user.departmentId || null,
       departmentName,
       emailPromptDismissed: user.emailPromptDismissed ?? false,
+      sid: sessionId,
     };
 
     const accessToken = this.jwtService.sign(payload, {
@@ -134,14 +265,41 @@ export class AuthService {
       },
     );
 
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const refreshTtlMs = this.getRefreshTtlMs();
+    const expiresAt = new Date(Date.now() + refreshTtlMs);
+    const tokenHash = this.hashToken(refreshToken);
+
     await this.prisma.refreshToken.create({
       data: {
+        id: sessionId,
         userId: user.id,
-        tokenHash: this.hashToken(refreshToken),
+        tokenHash,
         expiresAt,
       },
     });
+
+    await Promise.all([
+      this.authCache?.setRefreshTokenActive(tokenHash, {
+        userId: user.id,
+        sessionId,
+        expiresAt,
+      }),
+      this.authCache?.setSessionActive(sessionId, {
+        userId: user.id,
+        expiresAt,
+      }),
+      this.authCache?.setUserSessionState(user.id, {
+        id: user.id,
+        nationalId: user.nationalId,
+        email: user.email ?? null,
+        fullName: user.fullName,
+        role: user.role as UserRole,
+        isActive: user.isActive ?? true,
+        departmentId: user.departmentId ?? null,
+        departmentName,
+        emailPromptDismissed: user.emailPromptDismissed ?? false,
+      }),
+    ]);
 
     const isProduction = process.env.NODE_ENV === 'production';
     res.cookie('refreshToken', refreshToken, {
@@ -149,7 +307,7 @@ export class AuthService {
       secure: isProduction,
       sameSite: 'lax',
       path: '/api/auth',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: refreshTtlMs,
     });
 
     await this.eventBus.publish(EVENT_PATTERNS.AUTH_LOGGED_IN, {
@@ -175,6 +333,80 @@ export class AuthService {
     };
   }
 
+  private async consumeRefreshToken(tokenHash: string): Promise<void> {
+    const now = new Date();
+    const cached = await this.authCache?.getRefreshTokenState(tokenHash);
+
+    if (cached?.hit) {
+      if (cached.data.status === 'REVOKED' || new Date(cached.data.expiresAt) <= now) {
+        throw new UnauthorizedException('توکن بازنشانی نامعتبر یا منقضی شده است');
+      }
+
+      const rotated = await this.prisma.refreshToken.updateMany({
+        where: { tokenHash, revokedAt: null, expiresAt: { gt: now } },
+        data: { revokedAt: now },
+      });
+
+      if (!rotated || rotated.count === 0) {
+        const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+        await this.cacheRevokedTokenAndSession({
+          tokenHash,
+          userId: stored?.userId ?? cached.data.userId,
+          sessionId: stored?.id ?? cached.data.sessionId,
+          expiresAt: stored?.expiresAt ?? new Date(cached.data.expiresAt),
+          revokedAt: stored?.revokedAt ?? now,
+        });
+        throw new UnauthorizedException('توکن بازنشانی نامعتبر یا منقضی شده است');
+      }
+
+      await this.cacheRevokedTokenAndSession({
+        tokenHash,
+        userId: cached.data.userId,
+        sessionId: cached.data.sessionId,
+        expiresAt: new Date(cached.data.expiresAt),
+        revokedAt: now,
+      });
+      return;
+    }
+
+    // Cache Miss (including Redis restart/eviction): PostgreSQL is the source of truth
+    const storedToken = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash },
+    });
+
+    if (!storedToken) {
+      throw new UnauthorizedException('توکن بازنشانی نامعتبر یا منقضی شده است');
+    }
+
+    if (storedToken.revokedAt !== null || storedToken.expiresAt <= now) {
+      await this.cacheRevokedTokenAndSession({
+        tokenHash,
+        userId: storedToken.userId,
+        sessionId: storedToken.revokedAt ? storedToken.id : null,
+        expiresAt: storedToken.expiresAt,
+        revokedAt: storedToken.revokedAt ?? now,
+      });
+      throw new UnauthorizedException('توکن بازنشانی نامعتبر یا منقضی شده است');
+    }
+
+    const rotated = await this.prisma.refreshToken.updateMany({
+      where: { id: storedToken.id, revokedAt: null, expiresAt: { gt: now } },
+      data: { revokedAt: now },
+    });
+
+    await this.cacheRevokedTokenAndSession({
+      tokenHash,
+      userId: storedToken.userId,
+      sessionId: storedToken.id,
+      expiresAt: storedToken.expiresAt,
+      revokedAt: now,
+    });
+
+    if (!rotated || rotated.count === 0) {
+      throw new UnauthorizedException('توکن بازنشانی نامعتبر یا منقضی شده است');
+    }
+  }
+
   async refresh(refreshToken: string, res: Response) {
     if (!refreshToken) {
       throw new UnauthorizedException('توکن بازنشانی یافت نشد');
@@ -186,42 +418,56 @@ export class AuthService {
       });
 
       const tokenHash = this.hashToken(refreshToken);
-      const storedToken = await this.prisma.refreshToken.findUnique({
-        where: { tokenHash },
-      });
+      await this.consumeRefreshToken(tokenHash);
 
-      if (storedToken) {
-        if (storedToken.revokedAt || storedToken.expiresAt < new Date()) {
-          throw new UnauthorizedException('توکن بازنشانی نامعتبر یا منقضی شده است');
-        }
-        await this.prisma.refreshToken.update({
-          where: { id: storedToken.id },
-          data: { revokedAt: new Date() },
-        });
-      }
-
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-      });
-
-      if (!user || !user.isActive) {
+      const userState = await this.getUserSessionState(payload.sub);
+      if (!userState.isActive) {
         throw new UnauthorizedException('حساب کاربری نامعتبر یا غیرفعال است');
       }
 
-      return this.login(user, res);
-    } catch {
+      return this.login(userState, res);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) {
+        throw err;
+      }
       throw new UnauthorizedException('توکن بازنشانی نامعتبر یا منقضی شده است');
     }
   }
 
   async logout(refreshToken: string | undefined, res: Response) {
     if (refreshToken) {
+      const tokenHash = this.hashToken(refreshToken);
+      const now = new Date();
+      const decoded = this.jwtService.decode(refreshToken) as Record<string, any> | null;
+
+      const storedToken = await this.prisma.refreshToken
+        .findUnique({ where: { tokenHash } })
+        .catch(() => null);
+
       await this.prisma.refreshToken
         .updateMany({
-          where: { tokenHash: this.hashToken(refreshToken), revokedAt: null },
-          data: { revokedAt: new Date() },
+          where: { tokenHash, revokedAt: null },
+          data: { revokedAt: now },
         })
         .catch(() => undefined);
+
+      const expiresAt =
+        storedToken?.expiresAt ??
+        (typeof decoded?.exp === 'number'
+          ? new Date(decoded.exp * 1000)
+          : new Date(Date.now() + this.getRefreshTtlMs()));
+      const sessionId =
+        storedToken?.id ?? (typeof decoded?.sid === 'string' ? decoded.sid : null);
+      const userId =
+        storedToken?.userId ?? (typeof decoded?.sub === 'string' ? decoded.sub : '');
+
+      await this.cacheRevokedTokenAndSession({
+        tokenHash,
+        userId,
+        sessionId,
+        expiresAt,
+        revokedAt: now,
+      });
     }
 
     res.clearCookie('refreshToken', {
@@ -247,45 +493,34 @@ export class AuthService {
       throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-    });
+    if (typeof payload?.sid === 'string') {
+      await this.assertSessionNotRevoked(payload.sid);
+    }
 
-    if (!user || !user.isActive) {
+    const userState = await this.getUserSessionState(payload.sub);
+    if (!userState.isActive) {
       throw new UnauthorizedException('حساب کاربری یافت نشد یا غیرفعال است');
     }
 
-    const departmentName = await this.resolveDepartmentName(user.departmentId);
-
-    return {
-      id: user.id,
-      nationalId: user.nationalId,
-      email: user.email ?? null,
-      fullName: user.fullName,
-      role: user.role as UserRole,
-      departmentId: user.departmentId ?? null,
-      departmentName,
-      emailPromptDismissed: user.emailPromptDismissed ?? false,
-    };
+    return this.toAuthenticatedUser(userState);
   }
 
-  async getProfile(userId: string): Promise<AuthenticatedUser> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-    if (!user || !user.isActive) {
+  async getProfile(userId: string, authHeader?: string): Promise<AuthenticatedUser> {
+    if (authHeader?.startsWith('Bearer ')) {
+      const decoded = this.jwtService.decode(authHeader.slice(7).trim()) as Record<
+        string,
+        any
+      > | null;
+      if (typeof decoded?.sid === 'string') {
+        await this.assertSessionNotRevoked(decoded.sid);
+      }
+    }
+
+    const userState = await this.getUserSessionState(userId);
+    if (!userState.isActive) {
       throw new UnauthorizedException('حساب کاربری یافت نشد یا غیرفعال است');
     }
-    const departmentName = await this.resolveDepartmentName(user.departmentId);
-    return {
-      id: user.id,
-      nationalId: user.nationalId,
-      email: user.email ?? null,
-      fullName: user.fullName,
-      role: user.role as UserRole,
-      departmentId: user.departmentId ?? null,
-      departmentName,
-      emailPromptDismissed: user.emailPromptDismissed ?? false,
-    };
+
+    return this.toAuthenticatedUser(userState);
   }
 }

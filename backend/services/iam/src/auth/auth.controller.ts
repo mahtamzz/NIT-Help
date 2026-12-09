@@ -58,8 +58,8 @@ export class AuthController {
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'دریافت مشخصات کاربر جاری وارد شده' })
-  async getMe(@CurrentUser() user: any) {
-    return this.authService.getProfile(user.id);
+  async getMe(@CurrentUser() user: any, @Req() req: Request) {
+    return this.authService.getProfile(user.id, req.headers?.authorization);
   }
 
   @Public()
