@@ -22,6 +22,7 @@ import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthCacheService, CachedUserSessionState } from '../redis/auth-cache.service';
 import { parseDurationToMs } from '../redis/duration.util';
+import { normalizeNationalId } from './national-id.util';
 
 const DEFAULT_REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -196,17 +197,8 @@ export class AuthService {
     return null;
   }
 
-  private normalizeNationalId(raw: string): string {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
-    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
-    return (raw || '')
-      .trim()
-      .replace(/[۰-۹]/g, (d) => String(persianDigits.indexOf(d)))
-      .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)));
-  }
-
   async validateUser(nationalId: string, pass: string) {
-    const normalized = this.normalizeNationalId(nationalId);
+    const normalized = normalizeNationalId(nationalId);
     if (!normalized) {
       throw new UnauthorizedException('کد ملی یا رمز عبور اشتباه است');
     }
