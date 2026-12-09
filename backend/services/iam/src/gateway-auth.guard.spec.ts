@@ -68,7 +68,7 @@ describe('GatewayAuthGuard & RolesGuard', () => {
     expect(() => authGuard.canActivate(ctx)).toThrow(UnauthorizedException);
   });
 
-  it('falls back to Bearer JWT verification when called directly', () => {
+  it('falls back to Bearer JWT verification when called directly in test/allowed mode', () => {
     const token = jwt.sign(
       {
         sub: 'u-2',
@@ -87,6 +87,37 @@ describe('GatewayAuthGuard & RolesGuard', () => {
 
     expect(authGuard.canActivate(ctx)).toBe(true);
     expect(ctx.switchToHttp().getRequest().user.role).toBe(UserRole.SPECIALIST);
+  });
+
+  it('rejects direct Bearer JWT when ALLOW_DIRECT_JWT_FALLBACK is false', () => {
+    const prevFlag = process.env.ALLOW_DIRECT_JWT_FALLBACK;
+    process.env.ALLOW_DIRECT_JWT_FALLBACK = 'false';
+
+    try {
+      const token = jwt.sign(
+        {
+          sub: 'u-2',
+          nationalId: '0010000005',
+          email: 'spec@nit.ac.ir',
+          fullName: 'کارشناس',
+          role: UserRole.SPECIALIST,
+          departmentId: 'dept-1',
+        },
+        DEFAULT_JWT_ACCESS_SECRET,
+      );
+
+      const ctx = createMockContext({
+        authorization: `Bearer ${token}`,
+      });
+
+      expect(() => authGuard.canActivate(ctx)).toThrow(UnauthorizedException);
+    } finally {
+      if (prevFlag === undefined) {
+        delete process.env.ALLOW_DIRECT_JWT_FALLBACK;
+      } else {
+        process.env.ALLOW_DIRECT_JWT_FALLBACK = prevFlag;
+      }
+    }
   });
 
   it('enforces @Roles metadata via RolesGuard', () => {

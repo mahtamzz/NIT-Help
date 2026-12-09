@@ -111,7 +111,14 @@ server {
         return 401 '{"statusCode":401,"message":"لطفاً جهت دسترسی به این بخش وارد سامانه شوید"}';
     }
 
-    # 1. IAM Service - Auth routes (public login/refresh/logout + /me)
+    # 1. IAM Service - Auth routes
+    # /api/auth/me must pass through auth_request so revoked/inactive sessions are rejected at the gateway
+    location = /api/auth/me {
+        include /etc/nginx/snippets/protected-auth.conf;
+        proxy_pass http://iam_service;
+    }
+
+    # Public auth endpoints (login, refresh, logout)
     location /api/auth {
         include /etc/nginx/snippets/cors.conf;
         include /etc/nginx/snippets/proxy-common.conf;

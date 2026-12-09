@@ -81,10 +81,11 @@ services:
       JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-nit_help_gateway_internal_secret_2026!}
+      ALLOW_DIRECT_JWT_FALLBACK: ${ALLOW_DIRECT_JWT_FALLBACK:-false}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
-    ports:
-      - "4001:4001"
-      - "4101:4101"
+    expose:
+      - "4001"
+      - "4101"
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,10 +116,11 @@ services:
       MEDIA_TCP_PORT: 4103
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-nit_help_jwt_access_super_secret_key_2026_secure!}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-nit_help_gateway_internal_secret_2026!}
+      ALLOW_DIRECT_JWT_FALLBACK: ${ALLOW_DIRECT_JWT_FALLBACK:-false}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
-    ports:
-      - "4002:4002"
-      - "4102:4102"
+    expose:
+      - "4002"
+      - "4102"
     depends_on:
       postgres:
         condition: service_healthy
@@ -147,10 +149,11 @@ services:
       MAX_FILE_SIZE: ${MAX_FILE_SIZE:-10485760}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-nit_help_jwt_access_super_secret_key_2026_secure!}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-nit_help_gateway_internal_secret_2026!}
+      ALLOW_DIRECT_JWT_FALLBACK: ${ALLOW_DIRECT_JWT_FALLBACK:-false}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
-    ports:
-      - "4003:4003"
-      - "4103:4103"
+    expose:
+      - "4003"
+      - "4103"
     volumes:
       - nit_media_uploads:/app/backend/services/media/uploads
     depends_on:
@@ -181,10 +184,11 @@ services:
       CORE_TCP_PORT: 4102
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-nit_help_jwt_access_super_secret_key_2026_secure!}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-nit_help_gateway_internal_secret_2026!}
+      ALLOW_DIRECT_JWT_FALLBACK: ${ALLOW_DIRECT_JWT_FALLBACK:-false}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
-    ports:
-      - "4004:4004"
-      - "4104:4104"
+    expose:
+      - "4004"
+      - "4104"
     depends_on:
       postgres:
         condition: service_healthy

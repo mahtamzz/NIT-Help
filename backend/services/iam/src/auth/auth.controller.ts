@@ -52,7 +52,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'خروج از سامانه و حذف کوکی احراز هویت' })
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.authService.logout(req.cookies?.refreshToken, res);
+    return this.authService.logout(
+      req.cookies?.refreshToken,
+      res,
+      req.headers?.authorization,
+    );
   }
 
   @Get('me')

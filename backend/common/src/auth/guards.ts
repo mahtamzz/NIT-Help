@@ -50,43 +50,56 @@ export class GatewayAuthGuard implements CanActivate {
       }
     }
 
-    // 2. Fallback: verify Bearer JWT directly (enables direct service testing without Nginx)
-    const authHeader = this.readHeader(request.headers, 'authorization');
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.slice(7).trim();
-      try {
-        const payload = jwt.verify(
-          token,
-          process.env.JWT_ACCESS_SECRET || DEFAULT_JWT_ACCESS_SECRET,
-        ) as Record<string, any>;
+    // 2. Optional fallback: verify Bearer JWT directly (disabled by default outside tests)
+    if (this.isDirectJwtFallbackAllowed()) {
+      const authHeader = this.readHeader(request.headers, 'authorization');
+      if (authHeader?.startsWith('Bearer ')) {
+        const token = authHeader.slice(7).trim();
+        try {
+          const payload = jwt.verify(
+            token,
+            process.env.JWT_ACCESS_SECRET || DEFAULT_JWT_ACCESS_SECRET,
+          ) as Record<string, any>;
 
-        if (
-          !payload?.sub ||
-          typeof payload.sub !== 'string' ||
-          !payload?.role ||
-          !Object.values(UserRole).includes(payload.role)
-        ) {
+          if (
+            !payload?.sub ||
+            typeof payload.sub !== 'string' ||
+            !payload?.role ||
+            !Object.values(UserRole).includes(payload.role)
+          ) {
+            throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
+          }
+
+          const user: AuthenticatedUser = {
+            id: payload.sub,
+            nationalId: typeof payload.nationalId === 'string' ? payload.nationalId : undefined,
+            email: typeof payload.email === 'string' ? payload.email : null,
+            fullName: typeof payload.fullName === 'string' ? payload.fullName : String(payload.nationalId || ''),
+            role: payload.role as UserRole,
+            departmentId: typeof payload.departmentId === 'string' ? payload.departmentId : null,
+            departmentName: typeof payload.departmentName === 'string' ? payload.departmentName : null,
+            emailPromptDismissed: Boolean(payload.emailPromptDismissed),
+          };
+          request.user = user;
+          return true;
+        } catch {
           throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
         }
-
-        const user: AuthenticatedUser = {
-          id: payload.sub,
-          nationalId: typeof payload.nationalId === 'string' ? payload.nationalId : undefined,
-          email: typeof payload.email === 'string' ? payload.email : null,
-          fullName: typeof payload.fullName === 'string' ? payload.fullName : String(payload.nationalId || ''),
-          role: payload.role as UserRole,
-          departmentId: typeof payload.departmentId === 'string' ? payload.departmentId : null,
-          departmentName: typeof payload.departmentName === 'string' ? payload.departmentName : null,
-          emailPromptDismissed: Boolean(payload.emailPromptDismissed),
-        };
-        request.user = user;
-        return true;
-      } catch {
-        throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
       }
     }
 
     throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
+  }
+
+  private isDirectJwtFallbackAllowed(): boolean {
+    const flag = process.env.ALLOW_DIRECT_JWT_FALLBACK;
+    if (flag === 'true') {
+      return true;
+    }
+    if (flag === 'false') {
+      return false;
+    }
+    return process.env.NODE_ENV === 'test';
   }
 
   private safeCompareSecrets(provided: string, expected: string): boolean {

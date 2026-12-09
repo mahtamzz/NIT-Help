@@ -434,10 +434,16 @@ export class AuthService {
     }
   }
 
-  async logout(refreshToken: string | undefined, res: Response) {
+  async logout(
+    refreshToken: string | undefined,
+    res: Response,
+    authHeader?: string,
+  ) {
+    const now = new Date();
+    let revokedSessionId: string | null = null;
+
     if (refreshToken) {
       const tokenHash = this.hashToken(refreshToken);
-      const now = new Date();
       const decoded = this.jwtService.decode(refreshToken) as Record<string, any> | null;
 
       const storedToken = await this.prisma.refreshToken
@@ -461,6 +467,8 @@ export class AuthService {
       const userId =
         storedToken?.userId ?? (typeof decoded?.sub === 'string' ? decoded.sub : '');
 
+      revokedSessionId = sessionId;
+
       await this.cacheRevokedTokenAndSession({
         tokenHash,
         userId,
@@ -468,6 +476,57 @@ export class AuthService {
         expiresAt,
         revokedAt: now,
       });
+    }
+
+    if (authHeader?.startsWith('Bearer ')) {
+      const accessToken = authHeader.slice(7).trim();
+      let payload: Record<string, any> | null = null;
+      try {
+        payload = this.jwtService.verify(accessToken, {
+          secret: process.env.JWT_ACCESS_SECRET || DEFAULT_JWT_ACCESS_SECRET,
+        });
+      } catch {
+        payload = null;
+      }
+
+      const sid = typeof payload?.sid === 'string' ? payload.sid.trim() : '';
+      if (sid && sid !== revokedSessionId) {
+        const storedSession = await this.prisma.refreshToken
+          .findUnique({ where: { id: sid } })
+          .catch(() => null);
+
+        await this.prisma.refreshToken
+          .updateMany({
+            where: { id: sid, revokedAt: null },
+            data: { revokedAt: now },
+          })
+          .catch(() => undefined);
+
+        const expiresAt =
+          storedSession?.expiresAt ??
+          (typeof payload?.exp === 'number'
+            ? new Date(payload.exp * 1000)
+            : new Date(Date.now() + this.getRefreshTtlMs()));
+        const userId =
+          storedSession?.userId ??
+          (typeof payload?.sub === 'string' ? payload.sub : '');
+
+        if (storedSession?.tokenHash) {
+          await this.cacheRevokedTokenAndSession({
+            tokenHash: storedSession.tokenHash,
+            userId,
+            sessionId: sid,
+            expiresAt,
+            revokedAt: now,
+          });
+        } else {
+          await this.authCache?.setSessionRevoked(sid, {
+            userId,
+            expiresAt,
+            revokedAt: now,
+          });
+        }
+      }
     }
 
     res.clearCookie('refreshToken', {
@@ -493,9 +552,10 @@ export class AuthService {
       throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
     }
 
-    if (typeof payload?.sid === 'string') {
-      await this.assertSessionNotRevoked(payload.sid);
+    if (typeof payload?.sid !== 'string' || !payload.sid.trim()) {
+      throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
     }
+    await this.assertSessionNotRevoked(payload.sid);
 
     const userState = await this.getUserSessionState(payload.sub);
     if (!userState.isActive) {
@@ -507,13 +567,19 @@ export class AuthService {
 
   async getProfile(userId: string, authHeader?: string): Promise<AuthenticatedUser> {
     if (authHeader?.startsWith('Bearer ')) {
-      const decoded = this.jwtService.decode(authHeader.slice(7).trim()) as Record<
-        string,
-        any
-      > | null;
-      if (typeof decoded?.sid === 'string') {
-        await this.assertSessionNotRevoked(decoded.sid);
+      let payload: Record<string, any>;
+      try {
+        payload = this.jwtService.verify(authHeader.slice(7).trim(), {
+          secret: process.env.JWT_ACCESS_SECRET || DEFAULT_JWT_ACCESS_SECRET,
+        });
+      } catch {
+        throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
       }
+
+      if (typeof payload?.sid !== 'string' || !payload.sid.trim()) {
+        throw new UnauthorizedException('لطفاً جهت دسترسی به این بخش وارد سامانه شوید');
+      }
+      await this.assertSessionNotRevoked(payload.sid);
     }
 
     const userState = await this.getUserSessionState(userId);

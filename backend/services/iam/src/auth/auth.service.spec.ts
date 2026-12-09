@@ -185,7 +185,14 @@ describe('AuthService (IAM Microservice)', () => {
   });
 
   it('verifies access token for Nginx auth_request and rejects deactivated users', async () => {
-    mockJwtService.verify.mockReturnValue({ sub: 'u-1' });
+    const expiresAt = new Date(Date.now() + 300_000);
+    mockJwtService.verify.mockReturnValue({ sub: 'u-1', sid: 'sid-active' });
+    mockPrisma.refreshToken.findUnique.mockResolvedValue({
+      id: 'sid-active',
+      userId: 'u-1',
+      expiresAt,
+      revokedAt: null,
+    });
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'u-1',
       nationalId: '0010000008',
@@ -207,6 +214,13 @@ describe('AuthService (IAM Microservice)', () => {
     });
     await authCache.invalidateUserSessionState('u-1');
     await expect(service.verifyAccessToken('Bearer access-token-123')).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+
+  it('rejects access tokens that lack a session ID (sid)', async () => {
+    mockJwtService.verify.mockReturnValue({ sub: 'u-1' });
+    await expect(service.verifyAccessToken('Bearer legacy-no-sid')).rejects.toThrow(
       UnauthorizedException,
     );
   });
@@ -414,8 +428,57 @@ describe('AuthService (IAM Microservice)', () => {
 
     // Simulate Redis outage -> verifyAccessToken must fall back cleanly to PostgreSQL
     redisAvailable = false;
-    mockJwtService.verify.mockReturnValue({ sub: 'u-1' });
+    mockJwtService.verify.mockReturnValue({ sub: 'u-1', sid: 'sid-new' });
+    mockPrisma.refreshToken.findUnique.mockResolvedValue({
+      id: 'sid-new',
+      userId: 'u-1',
+      expiresAt,
+      revokedAt: null,
+    });
     const verified = await service.verifyAccessToken('Bearer new-access-token');
     expect(verified.id).toBe('u-1');
+  });
+
+  it('revokes session and underlying refresh token on logout using only Authorization Bearer header when cookie is absent', async () => {
+    const expiresAt = new Date(Date.now() + 300_000);
+    const rtHash = hashToken('hidden-rt');
+
+    mockJwtService.verify.mockReturnValue({
+      sub: 'u-1',
+      sid: 'sid-bearer-only',
+      exp: Math.floor(expiresAt.getTime() / 1000),
+    });
+    mockPrisma.refreshToken.findUnique.mockResolvedValue({
+      id: 'sid-bearer-only',
+      userId: 'u-1',
+      tokenHash: rtHash,
+      expiresAt,
+      revokedAt: null,
+    });
+    mockPrisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+    const mockRes: any = { clearCookie: jest.fn() };
+    await service.logout(undefined, mockRes, 'Bearer access-token-only');
+
+    expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'sid-bearer-only', revokedAt: null },
+      }),
+    );
+    expect(
+      JSON.parse(redisStore.get(AuthCacheService.sessionStatusKey('sid-bearer-only'))!.value)
+        .status,
+    ).toBe('REVOKED');
+    expect(
+      JSON.parse(redisStore.get(AuthCacheService.refreshTokenKey(rtHash))!.value).status,
+    ).toBe('REVOKED');
+
+    // Immediate rejection on verifyAccessToken and getProfile
+    await expect(
+      service.verifyAccessToken('Bearer access-token-only'),
+    ).rejects.toThrow(UnauthorizedException);
+    await expect(
+      service.getProfile('u-1', 'Bearer access-token-only'),
+    ).rejects.toThrow(UnauthorizedException);
   });
 });
