@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'framer-motion';
 import { api, getErrorMessage } from '@/lib/api';
 import { TicketPriority, TicketPriorityLabelsPersian } from '@nit-help/shared';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -122,6 +123,7 @@ function StatusBadge({ active }: { active: boolean }) {
 
 export const ServicesManagementPage: React.FC = () => {
   const client = useQueryClient();
+  const reduced = useReducedMotion();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -195,18 +197,19 @@ export const ServicesManagementPage: React.FC = () => {
   const departmentOptions = [{ value: '', label: 'انتخاب واحد پاسخگو' }, ...departments.map(d => ({ value: d.id, label: d.name }))];
   if (form.categoryId && !categories.some(c => c.id === form.categoryId)) categoryOptions.push({ value: form.categoryId, label: 'دسته‌بندی فعلی (در فهرست نیست)' });
   if (form.departmentId && !departments.some(d => d.id === form.departmentId)) departmentOptions.push({ value: form.departmentId, label: 'واحد فعلی (در فهرست نیست)' });
+  const entrance = (index: number) => ({ initial: reduced ? false as const : { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: reduced ? 0 : 0.26, delay: reduced ? 0 : Math.min(index * 0.045, 0.22) } });
 
   return (
     <div dir="rtl" className="space-y-5 pb-5 sm:space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <motion.header {...entrance(0)} className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#173B63] text-white shadow-[0_4px_12px_rgba(23,59,99,0.14)] dark:bg-[#245488]"><Settings2 className="h-5 w-5" strokeWidth={1.8} /></div><div><h1 className={`${HEADING} text-lg sm:text-xl`}>مدیریت دسته‌بندی‌ها و خدمات</h1><p className="mt-1 text-xs leading-6 text-muted-foreground">تعریف خدمات، تخصیص واحد و کارشناسان و تنظیم زمان هدف رسیدگی</p></div></div>
         <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={openCategory} className={`${SECONDARY} min-h-[42px]`} style={BUTTON_TEXT}><FolderPlus className="h-4 w-4" strokeWidth={1.7} />دسته‌بندی جدید</button><button type="button" onClick={() => openCreate()} className={PRIMARY} style={BUTTON_TEXT}><Plus className="h-4 w-4" />خدمت جدید</button></div>
-      </header>
+      </motion.header>
       {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-[9px] border border-[#C6E2D4] bg-[#EDF7F1] px-4 py-3 text-xs text-[#356B53] dark:border-[#36594B] dark:bg-[#20382E] dark:text-[#B7DDC8]"><span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" />{notice}</span><button type="button" aria-label="بستن پیام" onClick={() => setNotice(null)} className="cursor-pointer rounded p-1 focus-visible:outline-2"><X className="h-4 w-4" /></button></div>}
-      <section aria-label="خلاصه خدمات" className={`${PANEL} grid grid-cols-2 divide-y divide-border sm:grid-cols-4 sm:divide-y-0`}>
+      <motion.section {...entrance(1)} aria-label="خلاصه خدمات" className={`${PANEL} grid grid-cols-2 divide-y divide-border sm:grid-cols-4 sm:divide-y-0`}>
         {[{ label: 'دسته‌بندی‌ها', value: categories.length }, { label: 'کل خدمات', value: services.length }, { label: 'خدمات فعال', value: activeCount }, { label: 'خدمات غیرفعال', value: services.length - activeCount }].map((m, i) => <div key={m.label} className={`px-4 py-4 sm:px-5 sm:py-5 ${i % 2 ? 'border-s border-border' : ''} ${i === 2 ? 'sm:border-s sm:border-border' : ''}`}><p className="text-xs font-medium text-muted-foreground">{m.label}</p><p className={`${HEADING} mt-2 text-[28px] leading-none tabular-nums`}>{categoriesQuery.isLoading ? '…' : categoriesQuery.data ? fmt(m.value) : '—'}</p></div>)}
-      </section>
-      <section aria-label="جستجو و فیلتر خدمات" className={`${PANEL} p-4 sm:p-5`}>
+      </motion.section>
+      <motion.section {...entrance(2)} aria-label="جستجو و فیلتر خدمات" className={`${PANEL} p-4 sm:p-5`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className={`${HEADING} text-sm`}>جستجو و فیلتر</h2>{hasFilters && <button type="button" onClick={clearFilters} style={BUTTON_TEXT} className="inline-flex cursor-pointer items-center gap-1 text-[#245EA8] hover:underline dark:text-[#B2D3F8]"><X className="h-3.5 w-3.5" />پاک کردن فیلترها</button>}</div>
         <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto]">
           <FormField id="service-search" label="جستجو"><div className="relative"><Field id="service-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="نام خدمت، واحد یا کارشناس..." style={{ paddingInlineStart: 38 }} /><Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8493A5]" strokeWidth={1.7} /></div></FormField>
@@ -214,12 +217,12 @@ export const ServicesManagementPage: React.FC = () => {
           <FormField id="service-status-filter" label="وضعیت"><SelectField id="service-status-filter" value={statusFilter} onChange={e => setStatusFilter(e.target.value as StatusFilter)} options={[{ value: 'all', label: 'همه وضعیت‌ها' }, { value: 'active', label: 'فعال' }, { value: 'inactive', label: 'غیرفعال' }]} /></FormField>
           <button type="button" onClick={refresh} disabled={fetching} className={`${SECONDARY} min-h-[42px]`} style={BUTTON_TEXT}><RefreshCw className={`h-4 w-4 ${fetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />به‌روزرسانی</button>
         </div>
-      </section>
+      </motion.section>
       <section aria-label="فهرست خدمات" aria-busy={categoriesQuery.isLoading} className="space-y-4">
         <div className="flex items-center justify-between gap-3"><h2 className={`${HEADING} text-sm`}>خدمات میز خدمت</h2>{categoriesQuery.data && <span className="text-xs text-muted-foreground">{fmt(filteredCount)} از {fmt(services.length)} خدمت</span>}</div>
         {categoriesQuery.isError && <ErrorNotice message="دریافت فهرست خدمات ناموفق بود." onRetry={() => { void categoriesQuery.refetch(); }} />}
-        {categoriesQuery.isLoading ? <div className={`${PANEL} flex min-h-[200px] items-center justify-center`}><LoadingSpinner /></div> : categoriesQuery.data && filtered.length === 0 ? <div className={`${PANEL} p-6`}><EmptyState title={hasFilters ? 'نتیجه‌ای یافت نشد' : 'دسته‌بندی خدمتی ثبت نشده است'} description={hasFilters ? 'عبارت جستجو یا فیلترها را تغییر دهید.' : 'برای شروع یک دسته‌بندی ایجاد کنید.'} /><div className="mt-3 flex justify-center"><button type="button" className={SECONDARY} style={BUTTON_TEXT} onClick={hasFilters ? clearFilters : openCategory}>{hasFilters ? 'پاک کردن فیلترها' : 'ایجاد دسته‌بندی'}</button></div></div> : filtered.map(category => (
-          <article key={category.id} className={`${PANEL} overflow-hidden`}>
+        {categoriesQuery.isLoading ? <div className={`${PANEL} flex min-h-[200px] items-center justify-center`}><LoadingSpinner /></div> : categoriesQuery.data && filtered.length === 0 ? <div className={`${PANEL} p-6`}><EmptyState title={hasFilters ? 'نتیجه‌ای یافت نشد' : 'دسته‌بندی خدمتی ثبت نشده است'} description={hasFilters ? 'عبارت جستجو یا فیلترها را تغییر دهید.' : 'برای شروع یک دسته‌بندی ایجاد کنید.'} /><div className="mt-3 flex justify-center"><button type="button" className={SECONDARY} style={BUTTON_TEXT} onClick={hasFilters ? clearFilters : openCategory}>{hasFilters ? 'پاک کردن فیلترها' : 'ایجاد دسته‌بندی'}</button></div></div> : filtered.map((category, index) => (
+          <motion.article key={category.id} {...entrance(index)} className={`${PANEL} overflow-hidden`}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-[#F7F9FC] px-4 py-4 dark:bg-[#19273A] sm:px-5">
               <div className="min-w-0"><div className="flex flex-wrap items-center gap-2.5"><span aria-hidden="true" className="h-4 w-[3px] rounded-full bg-[#245EA8]" /><h3 className={`${HEADING} text-sm sm:text-base`}>{category.name}</h3><span className="rounded-[6px] border border-[#D0DFF0] bg-[#EDF4FD] px-2 py-0.5 text-[11px] font-semibold text-[#24548A] dark:border-[#385574] dark:bg-[#203B5B] dark:text-[#B2D3F8]">{fmt(category.services.length)} خدمت</span></div>{category.description && <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{category.description}</p>}</div>
               <button type="button" onClick={() => openCreate(category.id)} className={SECONDARY} style={BUTTON_TEXT}><Plus className="h-3.5 w-3.5" />افزودن خدمت</button>
@@ -232,7 +235,7 @@ export const ServicesManagementPage: React.FC = () => {
                 </div><div className="border-t border-border px-4 py-3"><button type="button" onClick={() => openEdit(s)} className={`${SECONDARY} w-full justify-between`} style={BUTTON_TEXT} aria-label={`ویرایش ${s.name}`}><span>ویرایش مشخصات خدمت</span><Pencil className="h-3.5 w-3.5" strokeWidth={1.7} /></button></div>
               </div>)}
             </div>}
-          </article>
+          </motion.article>
         ))}
       </section>
       <Dialog open={mode !== null} onOpenChange={open => { if (!open && !save.isPending) closeForm(); }}>
