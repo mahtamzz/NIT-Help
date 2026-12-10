@@ -52,8 +52,9 @@ const PRIORITY_STYLES: Record<string, string> = {
 
 const PANEL =
   'dashboard-card dashboard-enter relative min-w-0 overflow-hidden rounded-[12px] border border-border bg-card';
+const BUTTON_TEXT: React.CSSProperties = { fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 600, lineHeight: '20px' };
 const PRIMARY =
-  'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[9px] border border-[#32649B] bg-gradient-to-b from-[#467FBC] to-[#245488] px-5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.30),0_3px_8px_rgba(23,59,99,0.15)] transition-all duration-200 hover:from-[#3975B5] hover:to-[#1D4675] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] motion-reduce:transition-none';
+  'inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[8px] bg-[#173B63] px-4 text-white transition-colors hover:bg-[#245488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] dark:bg-[#245488] dark:hover:bg-[#31679D] motion-reduce:transition-none';
 const SECONDARY =
   'inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
 const FIELD =
@@ -223,7 +224,7 @@ export const TicketsPage: React.FC = () => {
             </p>
           </div>
         </div>
-        <Link to="/tickets/new" className={PRIMARY}>
+        <Link to="/tickets/new" className={PRIMARY} style={BUTTON_TEXT}>
           <Plus className="h-4 w-4" strokeWidth={2} />
           ثبت تیکت جدید
         </Link>
@@ -356,7 +357,7 @@ export const TicketsPage: React.FC = () => {
             <Ticket className="h-8 w-8 text-muted-foreground" />
             <h3 className="text-sm font-bold text-foreground">تیکتی یافت نشد</h3>
             <p className="text-xs text-muted-foreground">{hasFilters ? 'تیکتی مطابق فیلترهای فعلی وجود ندارد.' : 'هنوز درخواستی برای نمایش وجود ندارد.'}</p>
-            {hasFilters ? <button type="button" className={SECONDARY} onClick={handleResetFilters}>حذف فیلترها</button> : <Link to="/tickets/new" className={PRIMARY}><Plus className="h-4 w-4" />ثبت تیکت جدید</Link>}
+            {hasFilters ? <button type="button" className={SECONDARY} onClick={handleResetFilters}>حذف فیلترها</button> : <Link to="/tickets/new" className={PRIMARY} style={BUTTON_TEXT}><Plus className="h-4 w-4" />ثبت تیکت جدید</Link>}
           </div>
         ) : (
           <div className="w-full overflow-x-auto border-t border-border" tabIndex={0} role="region" aria-label="جدول قابل پیمایش تیکت‌ها">
