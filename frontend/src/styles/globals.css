@@ -45,9 +45,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
-  --font-sans: 'Estedad Variable', 'Estedad', 'Public Sans', Tahoma, sans-serif;
+  --font-sans: 'Vazirmatn Variable', Tahoma, sans-serif;  
 }
-
 /* =====================================================
    02. COLOR SYSTEM - LIGHT MODE
 ===================================================== */
@@ -1169,15 +1168,29 @@ button {
     transition: none;
   }
 }
+
+
 html,
 body {
   font-family: var(--font-sans);
 }
 
-button,
-input,
-textarea,
-select,
-option {
-  font-family: inherit;
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+}
+
+.recharts-wrapper,
+.recharts-text,
+.recharts-tooltip-wrapper {
+  font-family: var(--font-sans);
 }
