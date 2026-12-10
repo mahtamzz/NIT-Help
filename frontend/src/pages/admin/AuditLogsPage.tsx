@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { formatPersianDate } from '@/lib/utils';
 import { RoleLabelsPersian } from '@nit-help/shared';
 import { LoadingSpinner, EmptyState } from '@/components/ui/empty-state';
-import { ShieldAlert, Search, ChevronDown, ChevronRight, ChevronLeft, RefreshCw, X, AlertCircle } from 'lucide-react';
+import { ShieldAlert, Search, ChevronDown, ChevronRight, ChevronLeft, RefreshCw, X, Copy, Check, AlertCircle } from 'lucide-react';
 
 // Same design tokens as the management pages. No separate CSS needed.
 const PANEL = 'min-w-0 rounded-[14px] border border-border bg-card shadow-[0_3px_15px_rgba(23,59,99,0.035)]';
@@ -83,6 +83,7 @@ export const AuditLogsPage: React.FC = () => {
   const [action, setAction] = useState('');
   const [entity, setEntity] = useState('');
   const [page, setPage] = useState(1);
+  const [copyState, setCopyState] = useState<{ id: string; ok: boolean } | null>(null);
 
   const query = useQuery({
     queryKey: ['admin-audit-logs'],
@@ -106,6 +107,10 @@ export const AuditLogsPage: React.FC = () => {
   const visible = filtered.slice(start, start + PAGE_SIZE);
   const hasFilters = Boolean(search || role || action || entity);
   const reset = () => { setSearch(''); setRole(''); setAction(''); setEntity(''); setPage(1); };
+  const copyId = async (log: AuditLog) => {
+    try { await navigator.clipboard.writeText(log.entityId); setCopyState({ id: log.id, ok: true }); }
+    catch { setCopyState({ id: log.id, ok: false }); }
+  };
 
   return (
     <div dir="rtl" className="min-w-0 space-y-5 pb-5 sm:space-y-6">
@@ -147,7 +152,7 @@ export const AuditLogsPage: React.FC = () => {
                   <td className={TD}><span className="inline-flex rounded-[6px] border border-[#D5E2F0] bg-[#EDF4FD] px-2.5 py-1 text-[11px] font-semibold text-[#24548A] dark:border-[#345675] dark:bg-[#1D3551] dark:text-[#B2D3F8]">{roleLabel(log.actorRole)}</span></td>
                   <td className={TD}><bdi className="inline-block max-w-[210px] break-all rounded-[5px] bg-muted px-2 py-1 text-[11px] font-semibold leading-5 text-foreground">{log.action || '—'}</bdi></td>
                   <td className={`${TD} text-muted-foreground`}><bdi className="break-all">{log.entityType || '—'}</bdi></td>
-                  <td className={TD}>{log.entityId ? <bdi title={log.entityId} className="max-w-[155px] select-all break-all text-[11px] leading-5 text-muted-foreground">{log.entityId}</bdi> : '—'}</td>
+                  <td className={TD}>{log.entityId ? <div className="flex min-w-[150px] items-center gap-1.5"><bdi title={log.entityId} className="max-w-[155px] select-all break-all text-[11px] leading-5 text-muted-foreground">{log.entityId}</bdi><button type="button" onClick={() => { void copyId(log); }} title="کپی شناسه موجودیت" aria-label={`کپی شناسه ${log.entityId}`} className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#52749A] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary dark:text-[#B2D3F8]">{copyState?.id === log.id && copyState.ok ? <Check className="h-4 w-4" /> : <Copy className="h-3.5 w-3.5" />}</button><span aria-live="polite" className="sr-only">{copyState?.id === log.id ? copyState.ok ? 'شناسه کپی شد' : 'کپی ناموفق؛ شناسه را دستی انتخاب کنید' : ''}</span>{copyState?.id === log.id && !copyState.ok && <span className="text-[10px] text-muted-foreground">کپی دستی</span>}</div> : '—'}</td>
                   <td className={`${TD} whitespace-nowrap text-[12px] text-muted-foreground`}><time dateTime={log.createdAt || undefined}>{displayDate(log.createdAt)}</time></td>
                 </tr>)}
               </tbody>
