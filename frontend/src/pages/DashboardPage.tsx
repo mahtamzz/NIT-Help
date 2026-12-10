@@ -1410,20 +1410,8 @@ export const DashboardPage: React.FC = () => {
 
               <Link
                 to="/tickets/new"
-                className="
-                  inline-flex h-10 items-center justify-center gap-2
-                  rounded-[9px] border border-[#32649B]
-                  bg-gradient-to-b from-[#467FBC] to-[#245488]
-                  px-5 text-xs font-bold text-white
-                  shadow-[inset_0_1px_0_rgba(255,255,255,0.30),0_3px_8px_rgba(23,59,99,0.15)]
-                  transition-all duration-200
-                  hover:from-[#3975B5] hover:to-[#1D4675]
-                  hover:shadow-[0_5px_12px_rgba(23,59,99,0.20)]
-                  active:scale-[0.98]
-                  focus-visible:outline-2
-                  focus-visible:outline-offset-2
-                  focus-visible:outline-[#4388D6]
-                "
+                className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[8px] bg-[#173B63] px-4 text-white transition-colors hover:bg-[#245488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] dark:bg-[#245488] dark:hover:bg-[#31679D]"
+                style={{ fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 600, lineHeight: '20px' }}
               >
                 <Plus className="h-4 w-4" strokeWidth={2} />
 
