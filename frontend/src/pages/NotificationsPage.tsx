@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bell, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeft, Bell, ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { formatPersianDate } from '@/lib/utils';
 
@@ -17,6 +17,7 @@ type NotificationFilter = 'ALL' | 'TICKET' | 'OTHER';
 const PANEL = 'min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[0_2px_8px_rgba(25,59,90,0.035),0_12px_30px_rgba(25,59,90,0.025)]';
 const ACTION = 'inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#D5DFEA] bg-card px-3.5 text-[#40536D] transition-colors hover:border-[#A9BED4] hover:bg-[#F0F5FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] disabled:cursor-not-allowed disabled:opacity-45 dark:border-border dark:text-[#C3D0E0] dark:hover:bg-[#20344E]';
 const BUTTON_TEXT: React.CSSProperties = { fontSize: 12, fontWeight: 600, fontFamily: 'inherit' };
+const PAGE_SIZE = 12;
 const numberFormat = new Intl.NumberFormat('fa-IR');
 const dayFormat = new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -97,6 +98,7 @@ const FILTERS: { value: NotificationFilter; label: string }[] = [
 export const NotificationsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<NotificationFilter>('ALL');
+  const [page, setPage] = useState(1);
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['notifications-page'],
     queryFn: async () => {
@@ -113,9 +115,12 @@ export const NotificationsPage: React.FC = () => {
   const ticketCount = notifications.filter((item) => Boolean(item.ticketId)).length;
   const counts: Record<NotificationFilter, number> = { ALL: notifications.length, TICKET: ticketCount, OTHER: notifications.length - ticketCount };
   const filtered = useMemo(() => filterNotifications(notifications, search, filter), [notifications, search, filter]);
-  const groups = groupByDay(filtered);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const groups = groupByDay(filtered.slice(start, start + PAGE_SIZE));
   const hasFilters = Boolean(search.trim()) || filter !== 'ALL';
-  const clearFilters = () => { setSearch(''); setFilter('ALL'); };
+  const clearFilters = () => { setSearch(''); setFilter('ALL'); setPage(1); };
 
   return (
     <div dir="rtl" className="mx-auto w-full max-w-5xl min-w-0 space-y-5 pb-6 sm:space-y-6">
@@ -144,12 +149,12 @@ export const NotificationsPage: React.FC = () => {
           <div className="relative w-full sm:max-w-md">
             <label htmlFor="notification-search" className="sr-only">جستجو در اعلان‌ها</label>
             <Search aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8493A5]" />
-            <input id="notification-search" type="search" value={search} onChange={(e) => { setSearch(e.target.value); }} placeholder="جستجو در عنوان یا متن اعلان..." style={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 400 }} className="block h-[42px] w-full min-w-0 appearance-none rounded-lg border border-[#D5DFEA] bg-card pe-10 ps-10 text-right text-foreground outline-none transition-colors placeholder:text-[#8493A5] hover:border-[#A9BED4] focus:border-[#4388D6] focus:ring-[3px] focus:ring-[#4388D6]/10 dark:border-border [&::-webkit-search-cancel-button]:appearance-none" />
-            {search && <button type="button" aria-label="پاک کردن جستجو" onClick={() => { setSearch(''); }} className="absolute left-2 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><X className="h-3.5 w-3.5" /></button>}
+            <input id="notification-search" type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="جستجو در عنوان یا متن اعلان..." style={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 400 }} className="block h-[42px] w-full min-w-0 appearance-none rounded-lg border border-[#D5DFEA] bg-card pe-10 ps-10 text-right text-foreground outline-none transition-colors placeholder:text-[#8493A5] hover:border-[#A9BED4] focus:border-[#4388D6] focus:ring-[3px] focus:ring-[#4388D6]/10 dark:border-border [&::-webkit-search-cancel-button]:appearance-none" />
+            {search && <button type="button" aria-label="پاک کردن جستجو" onClick={() => { setSearch(''); setPage(1); }} className="absolute left-2 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><X className="h-3.5 w-3.5" /></button>}
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="نوع اعلان">
             {FILTERS.map((item) => (
-              <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); }} style={BUTTON_TEXT} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] ${filter === item.value ? 'border-[#B8D0EA] bg-[#EAF2FC] text-[#24548A] dark:border-[#42658A] dark:bg-[#203B5B] dark:text-[#B2D3F8]' : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+              <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); setPage(1); }} style={BUTTON_TEXT} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] ${filter === item.value ? 'border-[#B8D0EA] bg-[#EAF2FC] text-[#24548A] dark:border-[#42658A] dark:bg-[#203B5B] dark:text-[#B2D3F8]' : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
                 {item.label}<span className="tabular-nums text-[11px] opacity-80">{data ? numberFormat.format(counts[item.value]) : '—'}</span>
               </button>
             ))}
@@ -206,6 +211,16 @@ export const NotificationsPage: React.FC = () => {
                 </ul>
               </section>
             ))}
+          </div>
+        )}
+        {filtered.length > 0 && !isLoading && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-4 sm:px-5">
+            <p className="text-xs leading-6 text-muted-foreground">نمایش {numberFormat.format(start + 1)} تا {numberFormat.format(Math.min(start + PAGE_SIZE, filtered.length))} از {numberFormat.format(filtered.length)} اعلان</p>
+            {totalPages > 1 && <nav aria-label="صفحه‌بندی اعلان‌ها" className="flex items-center gap-2">
+              <button type="button" className={ACTION} style={BUTTON_TEXT} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronRight className="h-4 w-4"/>قبلی</button>
+              <span className="whitespace-nowrap px-1 text-xs tabular-nums text-muted-foreground">{numberFormat.format(currentPage)} از {numberFormat.format(totalPages)}</span>
+              <button type="button" className={ACTION} style={BUTTON_TEXT} disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>بعدی<ChevronLeft className="h-4 w-4"/></button>
+            </nav>}
           </div>
         )}
       </section>
