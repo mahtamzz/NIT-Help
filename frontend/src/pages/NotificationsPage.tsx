@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, Bell, ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { formatPersianDate } from '@/lib/utils';
@@ -96,6 +97,7 @@ const FILTERS: { value: NotificationFilter; label: string }[] = [
 ];
 
 export const NotificationsPage: React.FC = () => {
+  const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<NotificationFilter>('ALL');
   const [page, setPage] = useState(1);
@@ -121,10 +123,15 @@ export const NotificationsPage: React.FC = () => {
   const groups = groupByDay(filtered.slice(start, start + PAGE_SIZE));
   const hasFilters = Boolean(search.trim()) || filter !== 'ALL';
   const clearFilters = () => { setSearch(''); setFilter('ALL'); setPage(1); };
+  const entrance = (delay = 0) => ({
+    initial: reduceMotion ? false as const : { opacity: 0, y: 8 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: reduceMotion ? 0 : 0.3, delay: reduceMotion ? 0 : delay },
+  });
 
   return (
     <div dir="rtl" className="mx-auto w-full max-w-5xl min-w-0 space-y-5 pb-6 sm:space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <motion.header {...entrance()} className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-[#173B63] text-white shadow-[0_5px_12px_rgba(23,59,99,0.16)] dark:bg-[#245488]">
             <Bell className="h-5 w-5" strokeWidth={1.8} />
@@ -138,9 +145,9 @@ export const NotificationsPage: React.FC = () => {
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
           به‌روزرسانی
         </button>
-      </header>
+      </motion.header>
 
-      <section className={PANEL} aria-label="جستجو و فیلتر اعلان‌ها">
+      <motion.section {...entrance(0.05)} className={PANEL} aria-label="جستجو و فیلتر اعلان‌ها">
         <div className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[#142B49] dark:text-[#EDF4FC]">اعلان‌های دریافتی</h2>
@@ -161,9 +168,9 @@ export const NotificationsPage: React.FC = () => {
             {hasFilters && <button type="button" onClick={clearFilters} style={BUTTON_TEXT} className="ms-auto cursor-pointer rounded-md px-2 py-2 text-[#24548A] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary dark:text-[#B2D3F8]">پاک کردن فیلترها</button>}
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      <section className={PANEL} aria-label="فهرست اعلان‌ها" aria-busy={isLoading || isFetching}>
+      <motion.section {...entrance(0.1)} className={PANEL} aria-label="فهرست اعلان‌ها" aria-busy={isLoading || isFetching}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
           <h2 className="text-sm font-bold text-[#142B49] dark:text-[#EDF4FC]">تاریخچه اعلان‌ها</h2>
           {data && <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">{numberFormat.format(filtered.length)} اعلان</span>}
@@ -223,7 +230,7 @@ export const NotificationsPage: React.FC = () => {
             </nav>}
           </div>
         )}
-      </section>
+      </motion.section>
     </div>
   );
 };
