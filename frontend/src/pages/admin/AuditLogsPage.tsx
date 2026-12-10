@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'framer-motion';
 import { api } from '@/lib/api';
 import { formatPersianDate } from '@/lib/utils';
 import { RoleLabelsPersian } from '@nit-help/shared';
@@ -78,6 +79,7 @@ function SelectField({ options, ...props }: React.SelectHTMLAttributes<HTMLSelec
 }
 
 export const AuditLogsPage: React.FC = () => {
+  const reduced = useReducedMotion();
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
   const [action, setAction] = useState('');
@@ -111,25 +113,26 @@ export const AuditLogsPage: React.FC = () => {
     try { await navigator.clipboard.writeText(log.entityId); setCopyState({ id: log.id, ok: true }); }
     catch { setCopyState({ id: log.id, ok: false }); }
   };
+  const enter = (delay = 0) => ({ initial: reduced ? false as const : { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: reduced ? 0 : 0.28, delay: reduced ? 0 : delay } });
 
   return (
     <div dir="rtl" className="min-w-0 space-y-5 pb-5 sm:space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <motion.header {...enter()} className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#173B63] text-white dark:bg-[#245488]"><ShieldAlert className="h-5 w-5" strokeWidth={1.8} /></div>
           <div className="min-w-0"><h1 className={`${HEADING} text-lg leading-8 sm:text-xl`}>لاگ‌های نظارتی و رویدادهای امنیتی</h1><p className="mt-0.5 text-xs leading-6 text-muted-foreground">بررسی عملیات مدیریتی، تغییرات سامانه و سوابق حسابرسی</p></div>
         </div>
         <button type="button" className={`${BUTTON} h-[42px]`} style={BUTTON_TEXT} disabled={query.isFetching} onClick={() => { void query.refetch(); }}><RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />به‌روزرسانی</button>
-      </header>
+      </motion.header>
 
-      <section aria-label="خلاصه رویدادهای دریافتی" className={`${PANEL} p-4 sm:p-5`}>
+      <motion.section {...enter(0.04)} aria-label="خلاصه رویدادهای دریافتی" className={`${PANEL} p-4 sm:p-5`}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className={`${HEADING} text-sm`}>خلاصه رویدادهای دریافتی</h2><span className="text-[11px] text-muted-foreground">حداکثر {formatCount(100)} رویداد از API</span></div>
         <div className="mt-4 grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-x-reverse sm:divide-y-0">
           {[{ label: 'رویدادها', count: logs.length }, { label: 'انواع عملیات', count: actions.length }, { label: 'انواع موجودیت', count: entities.length }].map(metric => <div key={metric.label} className="px-2 py-3 sm:px-5 sm:py-1"><p className="text-xs font-medium text-muted-foreground">{metric.label}</p><p className={`${HEADING} mt-2 text-[28px] leading-none tabular-nums`}>{query.data === undefined ? '—' : formatCount(metric.count)}</p></div>)}
         </div>
-      </section>
+      </motion.section>
 
-      <section className={`${PANEL} p-4 sm:p-5`} aria-label="فیلتر رویدادها">
+      <motion.section {...enter(0.08)} className={`${PANEL} p-4 sm:p-5`} aria-label="فیلتر رویدادها">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className={`${HEADING} text-sm`}>جستجو و فیلتر رویدادها</h2>{hasFilters && <button type="button" onClick={reset} className="inline-flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-[#245EA8] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary dark:text-[#B2D3F8]" style={BUTTON_TEXT}><X className="h-3.5 w-3.5" />پاک کردن فیلترها</button>}</div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
           <div className="min-w-0 space-y-1.5"><label htmlFor="audit-search" className={LABEL}>جستجو</label><div className="relative"><Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8493A5]" /><input id="audit-search" type="search" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="نام، ایمیل، عملیات یا شناسه..." className={FIELD} style={{ ...FIELD_TEXT, paddingInlineStart: 36 }} /></div></div>
@@ -137,9 +140,9 @@ export const AuditLogsPage: React.FC = () => {
           <div className="min-w-0 space-y-1.5"><label htmlFor="audit-action" className={LABEL}>عملیات</label><SelectField id="audit-action" value={action} onChange={e => { setAction(e.target.value); setPage(1); }} options={[{ value: '', label: 'همه عملیات‌ها' }, ...actions.map(value => ({ value, label: value }))]} /></div>
           <div className="min-w-0 space-y-1.5"><label htmlFor="audit-entity" className={LABEL}>نوع موجودیت</label><SelectField id="audit-entity" value={entity} onChange={e => { setEntity(e.target.value); setPage(1); }} options={[{ value: '', label: 'همه موجودیت‌ها' }, ...entities.map(value => ({ value, label: value }))]} /></div>
         </div>
-      </section>
+      </motion.section>
 
-      <section className={`${PANEL} overflow-hidden`} aria-label="فهرست لاگ‌های نظارتی">
+      <motion.section {...enter(0.12)} className={`${PANEL} overflow-hidden`} aria-label="فهرست لاگ‌های نظارتی">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><h2 className={`${HEADING} text-sm`}>تاریخچه رویدادها</h2><p className="mt-1 text-[11px] leading-5 text-muted-foreground">عملیات ثبت‌شده، به همراه اطلاعات کاربر و موجودیت مرتبط</p></div>{query.data !== undefined && <span aria-live="polite" className="rounded-[6px] border border-[#D5E2F0] bg-[#EDF4FD] px-2.5 py-1 text-[11px] font-semibold text-[#24548A] dark:border-[#345675] dark:bg-[#1D3551] dark:text-[#B2D3F8]">{formatCount(filtered.length)} از {formatCount(logs.length)} رویداد</span>}</div>
         {query.isError && <div role="alert" className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-destructive/20 bg-destructive/5 p-3 text-xs leading-6 text-destructive"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{query.data ? 'به‌روزرسانی ناموفق بود؛ اطلاعات قبلی نمایش داده می‌شود.' : 'دریافت رویدادهای نظارتی ناموفق بود.'}</span><button type="button" className={BUTTON} style={BUTTON_TEXT} onClick={() => { void query.refetch(); }} disabled={query.isFetching}>تلاش مجدد</button></div>}
         {query.isLoading ? <div className="flex min-h-[220px] items-center justify-center border-t border-border"><LoadingSpinner /></div> : query.isError && !query.data ? null : filtered.length === 0 ? <div className="border-t border-border p-8"><EmptyState icon={ShieldAlert} title={hasFilters ? 'رویداد منطبق یافت نشد' : 'هیچ رویدادی ثبت نشده است'} description={hasFilters ? 'عبارت جستجو یا فیلترها را تغییر دهید.' : 'در پاسخ فعلی سرور رویدادی برای نمایش وجود ندارد.'} />{hasFilters && <div className="mt-3 flex justify-center"><button type="button" className={BUTTON} style={BUTTON_TEXT} onClick={reset}>نمایش همه رویدادها</button></div>}</div> : <>
@@ -160,7 +163,7 @@ export const AuditLogsPage: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><p className="text-[11px] leading-6 text-muted-foreground">نمایش {formatCount(start + 1)} تا {formatCount(start + visible.length)} از {formatCount(filtered.length)} رویداد دریافتی</p><div className="flex items-center gap-2"><button type="button" className={BUTTON} style={BUTTON_TEXT} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronRight className="h-4 w-4" />قبلی</button><span className="px-1 text-xs tabular-nums text-muted-foreground">{formatCount(currentPage)} / {formatCount(pageCount)}</span><button type="button" className={BUTTON} style={BUTTON_TEXT} disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>بعدی<ChevronLeft className="h-4 w-4" /></button></div></div>
         </>}
-      </section>
+      </motion.section>
     </div>
   );
 };
