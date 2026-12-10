@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
@@ -86,6 +87,8 @@ export const TicketDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user, hasRole } = useAuth();
   const queryClient = useQueryClient();
+  const reduceMotion = useReducedMotion();
+  const entrance = (delay: number) => ({ initial: reduceMotion ? false as const : { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: reduceMotion ? 0 : 0.32, delay: reduceMotion ? 0 : delay } });
 
   const isStaff = hasRole(UserRole.SPECIALIST, UserRole.MANAGER, UserRole.ADMIN);
   const isManagerOrAdmin = hasRole(UserRole.MANAGER, UserRole.ADMIN);
@@ -318,16 +321,16 @@ export const TicketDetailPage: React.FC = () => {
 
   return (
     <div dir="rtl" className="mx-auto min-w-0 max-w-[1500px] space-y-5 pb-8 sm:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <motion.div {...entrance(0)} className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/tickets" className="inline-flex items-center gap-2 rounded-lg text-[12px] font-semibold text-[#52657D] transition-colors hover:text-[#245EA8] focus-visible:outline-2 focus-visible:outline-primary dark:text-[#B9C9DB]">
           <ArrowRight className="h-4 w-4" strokeWidth={1.8} /> بازگشت به فهرست تیکت‌ها
         </Link>
         <span className="text-[11px] font-medium text-muted-foreground">کارتابل / جزئیات درخواست</span>
-      </div>
+      </motion.div>
 
       {actionError && !modalOpen && <ErrorBanner message={actionError} onClose={() => setActionError(null)} />}
 
-      <section className={`${PANEL} overflow-hidden`}>
+      <motion.section {...entrance(0.04)} className={`${PANEL} overflow-hidden`}>
         <div className="h-[3px] bg-gradient-to-l from-[#173B63] via-[#4388D6]/60 to-transparent" />
         <div className="space-y-5 p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
@@ -356,11 +359,11 @@ export const TicketDetailPage: React.FC = () => {
             </div>
           )}
         </div>
-      </section>
+      </motion.section>
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          <section className={PANEL}>
+          <motion.section {...entrance(0.1)} className={PANEL}>
             <PanelHeading icon={MessageSquare} title="گفتگو و تاریخچه پیام‌ها" meta={`${toPersianDigits(messages.length)} پیام`} />
             <div className="space-y-5 p-4 sm:p-5">
               {messages.length === 0 && <p className="rounded-lg border border-dashed border-border p-6 text-center text-[12px] text-muted-foreground">هنوز پیامی در این گفتگو ثبت نشده است.</p>}
@@ -397,9 +400,9 @@ export const TicketDetailPage: React.FC = () => {
                 </form>
               ) : <p className="flex items-center justify-center gap-2 py-2 text-center text-[12px] leading-6 text-muted-foreground"><Lock className="h-4 w-4 shrink-0" />این تیکت بسته شده است و امکان ارسال پیام جدید وجود ندارد.</p>}
             </div>
-          </section>
+          </motion.section>
 
-          {ticket.objection && <section className={PANEL}>
+          {ticket.objection && <motion.section {...entrance(0.16)} className={PANEL}>
             <PanelHeading icon={AlertTriangle} title="اعتراض ثبت‌شده" />
             <div className="space-y-4 p-5">
               <span className={`${BADGE} ${getObjectionBadgeVariant(ticket.objection.status)}`}>{ObjectionStatusLabelsPersian[ticket.objection.status as keyof typeof ObjectionStatusLabelsPersian] || ticket.objection.status}</span>
@@ -407,8 +410,8 @@ export const TicketDetailPage: React.FC = () => {
               {ticket.objection.resolutionNote && <div><h3 className={LABEL}>نتیجه بررسی و پاسخ واحد</h3><p className="mt-2 whitespace-pre-wrap break-words rounded-lg border border-border p-3 text-[13px] leading-7 text-foreground">{ticket.objection.resolutionNote}</p></div>}
               {isStaff && ticket.objection.status === ObjectionStatus.PENDING && <ActionButton variant="primary" disabled={busy} onClick={() => { setActionError(null); setReviewObjectionModalOpen(true); }}>بررسی و پاسخ به اعتراض</ActionButton>}
             </div>
-          </section>}
-          {ticket.feedback && <section className={PANEL}>
+          </motion.section>}
+          {ticket.feedback && <motion.section {...entrance(0.18)} className={PANEL}>
             <PanelHeading icon={Star} title="رضایت‌سنجی کاربر" />
             <div className="space-y-3 p-5">
               <div className="flex flex-wrap items-center gap-2"><div className="flex gap-1" dir="ltr" aria-label={`${ticket.feedback.rating} از ۵`}>
@@ -416,11 +419,11 @@ export const TicketDetailPage: React.FC = () => {
               </div><span className="text-sm font-bold text-foreground">{toPersianDigits(ticket.feedback.rating)} از ۵</span></div>
               {ticket.feedback.comment && <p className="whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/25 p-3 text-[13px] leading-7 text-muted-foreground">{ticket.feedback.comment}</p>}
             </div>
-          </section>}
+          </motion.section>}
         </div>
 
         <aside className="min-w-0 space-y-5">
-          <section className={PANEL}>
+          <motion.section {...entrance(0.14)} className={PANEL}>
             <PanelHeading icon={FileText} title="مشخصات درخواست" />
             <dl className="divide-y divide-dashed divide-border px-5">
               <MetaRow label="خدمت درخواستی" value={ticket.serviceName} />
@@ -428,8 +431,8 @@ export const TicketDetailPage: React.FC = () => {
               <MetaRow label="کارشناس تخصیص‌یافته" value={ticket.assignedToName || 'هنوز تخصیص نیافته'} />
               <div className="py-4"><dt className="text-[11px] text-muted-foreground">درخواست‌کننده</dt><dd className="mt-1 break-words text-[13px] font-semibold leading-6 text-foreground">{ticket.requesterName || '—'}</dd><dd dir="ltr" className="mt-1 break-all text-right text-[11px] text-muted-foreground">{ticket.requesterEmail || 'ایمیل ثبت نشده'}</dd></div>
             </dl>
-          </section>
-          <section className={PANEL}>
+          </motion.section>
+          <motion.section {...entrance(0.18)} className={PANEL}>
             <PanelHeading icon={Paperclip} title="فایل‌های پیوست" meta={toPersianDigits(attachments.length)} />
             <div className="space-y-2 p-4 sm:p-5">
               {attachments.length === 0 ? <p className="py-3 text-center text-[12px] text-muted-foreground">فایل پیوستی وجود ندارد.</p> : attachments.map((a: any) => <div key={a.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-border p-2.5">
@@ -438,8 +441,8 @@ export const TicketDetailPage: React.FC = () => {
                 <a href={`${import.meta.env.VITE_API_URL || 'http://localhost:4000/api'}/attachments/${a.id}/download`} download title="دانلود فایل" aria-label={`دانلود ${a.originalName}`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#245EA8] transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary dark:text-[#B2D3F8]"><Download className="h-4 w-4" /></a>
               </div>)}
             </div>
-          </section>
-          <section className={PANEL}>
+          </motion.section>
+          <motion.section {...entrance(0.22)} className={PANEL}>
             <PanelHeading icon={History} title="سوابق رویدادها" meta={toPersianDigits(history.length)} />
             <div className="p-5">
               {history.length === 0 ? <p className="py-3 text-center text-[12px] text-muted-foreground">سابقه‌ای ثبت نشده است.</p> : <ol className="space-y-5 border-s border-[#D5E4F4] ps-4 dark:border-[#345675]">
@@ -451,7 +454,7 @@ export const TicketDetailPage: React.FC = () => {
                 </li>)}
               </ol>}
             </div>
-          </section>
+          </motion.section>
         </aside>
       </div>
 
