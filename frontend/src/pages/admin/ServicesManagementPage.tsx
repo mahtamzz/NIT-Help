@@ -129,6 +129,7 @@ export const ServicesManagementPage: React.FC = () => {
   const [editing, setEditing] = useState<Service | null>(null);
   const [categoryForm, setCategoryForm] = useState<CategoryForm>(emptyCategory);
   const [form, setForm] = useState<ServiceForm>(emptyService);
+  const [specialistSearch, setSpecialistSearch] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const categoriesQuery = useQuery({ queryKey: ['admin-categories-services'], queryFn: async () => parseCategories((await api.get('/services/categories?includeInactive=true')).data) });
@@ -143,7 +144,7 @@ export const ServicesManagementPage: React.FC = () => {
   const filteredCount = filtered.reduce((sum, c) => sum + c.services.length, 0);
   const hasFilters = Boolean(search || categoryFilter || statusFilter !== 'all');
   const clearFilters = () => { setSearch(''); setCategoryFilter(''); setStatusFilter('all'); };
-  const reset = () => { setForm(emptyService()); setCategoryForm(emptyCategory()); setEditing(null); setFormError(null); };
+  const reset = () => { setForm(emptyService()); setCategoryForm(emptyCategory()); setEditing(null); setSpecialistSearch(''); setFormError(null); };
   const closeForm = () => { setMode(null); reset(); };
   const openCategory = () => { reset(); setMode('category'); };
   const openCreate = (id = categoryFilter) => { reset(); setForm({ ...emptyService(), categoryId: id }); setMode('create'); };
@@ -187,6 +188,8 @@ export const ServicesManagementPage: React.FC = () => {
   const fetching = categoriesQuery.isFetching || departmentsQuery.isFetching || specialistsQuery.isFetching;
   const optionsReady = Boolean(categoriesQuery.data && departmentsQuery.data && specialistsQuery.data);
   const optionErrors = departmentsQuery.isError || specialistsQuery.isError || categoriesQuery.isError;
+  const specialistTerm = normalize(specialistSearch);
+  const visibleSpecialists = specialists.filter(sp => normalize(`${sp.fullName} ${sp.departmentName ?? ''}`).includes(specialistTerm));
   const unavailableAssignments = form.specialistIds.filter(id => !specialists.some(sp => sp.id === id));
   const categoryOptions = [{ value: '', label: 'انتخاب دسته‌بندی' }, ...categories.map(c => ({ value: c.id, label: c.name }))];
   const departmentOptions = [{ value: '', label: 'انتخاب واحد پاسخگو' }, ...departments.map(d => ({ value: d.id, label: d.name }))];
@@ -266,8 +269,9 @@ export const ServicesManagementPage: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2"><h3 className={`${HEADING} text-xs`}>کارشناسان مسئول</h3><span className="text-[11px] font-semibold text-[#245EA8] dark:text-[#B2D3F8]">{fmt(form.specialistIds.length)} نفر انتخاب شده</span></div>
                   <p className="text-[11px] leading-5 text-muted-foreground">برای هر خدمت فعال، انتخاب حداقل یک کارشناس مسئول فعال الزامی است.</p>
                   <div className="overflow-hidden rounded-[9px] border border-border">
+                    <div className="relative border-b border-border p-2.5"><Field type="search" aria-label="جستجوی کارشناس" placeholder="جستجو در نام یا واحد کارشناس..." value={specialistSearch} onChange={e => setSpecialistSearch(e.target.value)} style={{ paddingInlineStart: 34 }} /><Search aria-hidden="true" className="pointer-events-none absolute start-5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8493A5]" /></div>
                     <div className="max-h-[190px] divide-y divide-border overflow-y-auto">
-                      {specialistsQuery.isLoading ? <div className="p-4"><LoadingSpinner /></div> : specialists.length === 0 ? <p className="p-4 text-center text-xs text-muted-foreground">{specialistsQuery.isError ? 'فهرست کارشناسان در دسترس نیست.' : 'کارشناسی یافت نشد.'}</p> : specialists.map(sp => <label key={sp.id} className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors ${form.specialistIds.includes(sp.id) ? 'bg-[#EDF4FD] dark:bg-[#203B5B]' : 'hover:bg-muted/50'}`}><input type="checkbox" checked={form.specialistIds.includes(sp.id)} onChange={() => toggleSpecialist(sp.id)} className="h-4 w-4 shrink-0 accent-[#245EA8]" /><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-foreground">{sp.fullName}</span>{sp.departmentName && <span className="mt-0.5 block text-[11px] text-muted-foreground">{sp.departmentName}</span>}</span></label>)}
+                      {specialistsQuery.isLoading ? <div className="p-4"><LoadingSpinner /></div> : visibleSpecialists.length === 0 ? <p className="p-4 text-center text-xs text-muted-foreground">{specialistsQuery.isError ? 'فهرست کارشناسان در دسترس نیست.' : 'کارشناسی یافت نشد.'}</p> : visibleSpecialists.map(sp => <label key={sp.id} className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors ${form.specialistIds.includes(sp.id) ? 'bg-[#EDF4FD] dark:bg-[#203B5B]' : 'hover:bg-muted/50'}`}><input type="checkbox" checked={form.specialistIds.includes(sp.id)} onChange={() => toggleSpecialist(sp.id)} className="h-4 w-4 shrink-0 accent-[#245EA8]" /><span className="min-w-0 flex-1"><span className="block break-words text-xs font-semibold text-foreground">{sp.fullName}</span>{sp.departmentName && <span className="mt-0.5 block text-[11px] text-muted-foreground">{sp.departmentName}</span>}</span></label>)}
                     </div>
                     {specialistsQuery.data && unavailableAssignments.length > 0 && <div className="space-y-2 border-t border-border bg-muted/40 p-3"><p className="text-[11px] leading-5 text-muted-foreground">کارشناسان قبلاً تخصیص‌یافته که در فهرست فعال فعلی نیستند:</p>{unavailableAssignments.map(id => <label key={id} className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked onChange={() => toggleSpecialist(id)} className="h-4 w-4 accent-[#245EA8]" /><span className="break-all">{editing?.specialists.find(sp => sp.userId === id)?.fullName || id}</span></label>)}</div>}
                   </div>
