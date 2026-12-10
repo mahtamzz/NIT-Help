@@ -31,6 +31,28 @@ interface ServiceOption {
   defaultPriority?: TicketPriority;
 }
 
+// Support plain arrays and common API list envelopes without assuming
+// that a TypeScript assertion changes the runtime response shape.
+function normalizeServices(payload: unknown): ServiceOption[] {
+  let value = payload;
+  for (let depth = 0; depth < 4; depth += 1) {
+    if (Array.isArray(value)) {
+      if (!value.every((item: unknown) => {
+        if (!item || typeof item !== 'object') return false;
+        const service = item as Record<string, unknown>;
+        return typeof service.id === 'string' && typeof service.name === 'string';
+      })) {
+        throw new Error('ساختار اطلاعات خدمات معتبر نیست.');
+      }
+      return value as ServiceOption[];
+    }
+    if (!value || typeof value !== 'object') break;
+    const envelope = value as Record<string, unknown>;
+    value = envelope.data ?? envelope.items ?? envelope.services ?? envelope.results;
+  }
+  throw new Error('ساختار پاسخ فهرست خدمات معتبر نیست.');
+}
+
 interface CreatedTicket {
   id: string;
   ticketNumber: string;
@@ -67,15 +89,15 @@ export const CreateTicketPage: React.FC = () => {
   const submittingRef = useRef(false);
 
   const { data: services, isLoading: isLoadingServices, isError: isServicesError, refetch: refetchServices } = useQuery({
-    queryKey: ['available-services'],
-    queryFn: async () => {
+    queryKey: ['available-services', 'create-ticket-v2'],
+    queryFn: async (): Promise<ServiceOption[]> => {
       const res = await api.get('/services');
-      return res.data as ServiceOption[];
+      return normalizeServices(res.data);
     },
   });
 
   useEffect(() => {
-    if (services && selectedServiceId) {
+    if (Array.isArray(services) && selectedServiceId) {
       const found = services.find((s) => s.id === selectedServiceId);
       if (found?.defaultPriority) setPriority(found.defaultPriority);
     }
