@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'framer-motion';
 import { api, getErrorMessage } from '@/lib/api';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { LoadingSpinner, EmptyState } from '@/components/ui/empty-state';
@@ -62,6 +63,7 @@ function ErrorNotice({ message, onRetry }: { message: string; onRetry?: () => vo
 
 export const DepartmentsManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const reduced = useReducedMotion();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [mode, setMode] = useState<Mode | null>(null);
@@ -110,37 +112,38 @@ export const DepartmentsManagementPage: React.FC = () => {
     if (mode === 'create' && !form.code.trim()) { setFormError('کد یکتای دپارتمان را وارد کنید.'); return; }
     saveMutation.mutate({ action: mode, values: { ...form }, id: editingDept?.id });
   };
+  const entrance = (index: number) => ({ initial: reduced ? false as const : { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: reduced ? 0 : 0.26, delay: reduced ? 0 : Math.min(index * 0.045, 0.22) } });
 
   return (
     <div dir="rtl" className="space-y-5 pb-5 sm:space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <motion.header {...entrance(0)} className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#173B63] text-white shadow-[0_4px_12px_rgba(23,59,99,0.14)] dark:bg-[#245488]"><Building2 className="h-5 w-5" strokeWidth={1.8} /></div>
           <div><h1 className={`${HEADING} text-lg sm:text-xl`}>مدیریت دپارتمان‌ها</h1><p className="mt-1 text-xs leading-6 text-muted-foreground">مدیریت واحدهای سازمانی، خدمات و وضعیت پذیرش درخواست‌ها</p></div>
         </div>
         <button type="button" onClick={openCreate} className={PRIMARY} style={BUTTON_TEXT}><Plus className="h-4 w-4" strokeWidth={2} />افزودن دپارتمان</button>
-      </header>
+      </motion.header>
 
       {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-[9px] border border-[#C6E2D4] bg-[#EDF7F1] px-4 py-3 text-xs text-[#356B53] dark:border-[#36594B] dark:bg-[#20382E] dark:text-[#B7DDC8]"><span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" />{notice}</span><button type="button" aria-label="بستن پیام" onClick={() => setNotice(null)} className="cursor-pointer rounded p-1 focus-visible:outline-2"><X className="h-4 w-4" /></button></div>}
 
-      <section aria-label="خلاصه دپارتمان‌ها" className={`${PANEL} grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-y-0`}>
+      <motion.section {...entrance(1)} aria-label="خلاصه دپارتمان‌ها" className={`${PANEL} grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-y-0`}>
         {[{ label: 'کل دپارتمان‌ها', value: departments.length }, { label: 'واحدهای فعال', value: activeCount }, { label: 'واحدهای غیرفعال', value: departments.length - activeCount }].map((item, index) => <div key={item.label} className={`relative px-5 py-4 sm:py-5 ${index ? 'sm:border-s sm:border-border' : ''}`}><p className="text-xs font-medium text-muted-foreground">{item.label}</p><p className={`${HEADING} mt-2 text-[28px] leading-none tabular-nums`}>{departmentsQuery.isLoading ? '…' : departmentsQuery.data ? formatCount(item.value) : '—'}</p></div>)}
-      </section>
+      </motion.section>
 
-      <section aria-label="جستجو و فیلتر دپارتمان‌ها" className={`${PANEL} p-4 sm:p-5`}>
+      <motion.section {...entrance(2)} aria-label="جستجو و فیلتر دپارتمان‌ها" className={`${PANEL} p-4 sm:p-5`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className={`${HEADING} text-sm`}>جستجو و فیلتر</h2>{(search || status !== 'all') && <button type="button" onClick={clearFilters} style={BUTTON_TEXT} className="inline-flex cursor-pointer items-center gap-1 text-[#245EA8] hover:underline dark:text-[#B2D3F8]"><X className="h-3.5 w-3.5" />پاک کردن فیلترها</button>}</div>
         <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
           <FormField id="department-search" label="جستجو"><div className="relative"><Field id="department-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="نام یا کد دپارتمان..." style={{ paddingInlineStart: 38 }} /><Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8493A5]" strokeWidth={1.7} /></div></FormField>
           <FormField id="department-filter" label="وضعیت"><div className="relative"><select id="department-filter" value={status} onChange={e => setStatus(e.target.value as StatusFilter)} className={`${FIELD} h-[42px] cursor-pointer appearance-none`} style={{ ...FIELD_TEXT, paddingInlineEnd: 36 }}><option value="all">همه وضعیت‌ها</option><option value="active">فعال</option><option value="inactive">غیرفعال</option></select><ChevronDown aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718198]" strokeWidth={1.7} /></div></FormField>
           <button type="button" onClick={() => { void departmentsQuery.refetch(); }} disabled={departmentsQuery.isFetching} className={`${SECONDARY} min-h-[42px] px-4`} style={BUTTON_TEXT}><RefreshCw className={`h-4 w-4 ${departmentsQuery.isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />به‌روزرسانی</button>
         </div>
-      </section>
+      </motion.section>
 
       <section aria-label="فهرست دپارتمان‌ها" aria-busy={departmentsQuery.isLoading} className="space-y-3">
         <div className="flex items-center justify-between gap-3"><h2 className={`${HEADING} text-sm`}>واحدهای سازمانی</h2>{departmentsQuery.data && <span className="text-xs text-muted-foreground">{formatCount(filtered.length)} از {formatCount(departments.length)} واحد</span>}</div>
         {departmentsQuery.isError && <ErrorNotice message="دریافت فهرست دپارتمان‌ها ناموفق بود." onRetry={() => { void departmentsQuery.refetch(); }} />}
         {departmentsQuery.isLoading ? <div className={`${PANEL} flex min-h-[200px] items-center justify-center`}><LoadingSpinner /></div> : departmentsQuery.data && filtered.length === 0 ? <div className={`${PANEL} p-6`}><EmptyState title={departments.length ? 'نتیجه‌ای یافت نشد' : 'دپارتمانی ثبت نشده است'} description={departments.length ? 'عبارت جستجو یا وضعیت انتخاب‌شده را تغییر دهید.' : 'برای شروع یک دپارتمان جدید ایجاد کنید.'} />{departments.length > 0 && <div className="mt-3 flex justify-center"><button type="button" className={SECONDARY} style={BUTTON_TEXT} onClick={clearFilters}>پاک کردن فیلترها</button></div>}</div> : <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {filtered.map(department => <article key={department.id} className={`${PANEL} group flex min-h-[238px] flex-col overflow-hidden transition-[border-color,box-shadow] duration-200 hover:border-[#B0C7DE] hover:shadow-[0_7px_24px_rgba(23,59,99,0.08)] dark:hover:border-[#486688]`}>
+          {filtered.map((department, index) => <motion.article key={department.id} {...entrance(index)} className={`${PANEL} group flex min-h-[238px] flex-col overflow-hidden transition-[border-color,box-shadow] duration-200 hover:border-[#B0C7DE] hover:shadow-[0_7px_24px_rgba(23,59,99,0.08)] dark:hover:border-[#486688]`}>
             <div className="flex flex-1 flex-col p-5">
               <div className="mb-3 flex items-center justify-between gap-3"><span dir="ltr" className="max-w-[65%] break-all rounded-[6px] border border-[#D0DFF0] bg-[#EDF4FD] px-2.5 py-1 text-[11px] font-semibold text-[#24548A] dark:border-[#385574] dark:bg-[#203B5B] dark:text-[#B2D3F8]">{department.code}</span><StatusBadge active={department.isActive} /></div>
               <h3 className={`${HEADING} break-words text-base leading-7`}>{department.name}</h3>
@@ -150,7 +153,7 @@ export const DepartmentsManagementPage: React.FC = () => {
               </div>
             </div>
             <div className="border-t border-border px-5 py-3"><button type="button" onClick={() => openEdit(department)} aria-label={`ویرایش ${department.name}`} className={`${SECONDARY} w-full justify-between px-3`} style={BUTTON_TEXT}><span>ویرایش مشخصات</span><Pencil className="h-3.5 w-3.5" strokeWidth={1.7} /></button></div>
-          </article>)}
+          </motion.article>)}
         </div>}
       </section>
 
