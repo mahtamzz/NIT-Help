@@ -55,6 +55,8 @@ const PANEL =
 const BUTTON_TEXT: React.CSSProperties = { fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 600, lineHeight: '20px' };
 const PRIMARY =
   'inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[8px] bg-[#173B63] px-4 text-white transition-colors hover:bg-[#245488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] dark:bg-[#245488] dark:hover:bg-[#31679D] motion-reduce:transition-none';
+const REFRESH =
+  'inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-border bg-card px-4 text-[#40536D] transition-colors hover:border-[#A9BED4] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4388D6] disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#C3D0E0] motion-reduce:transition-none';
 const SECONDARY =
   'inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
 const FIELD =
@@ -337,8 +339,8 @@ export const TicketsPage: React.FC = () => {
               </div>
             )}
 
-            <button type="button" onClick={() => void refetch()} disabled={isFetching} className={SECONDARY}>
-              <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+            <button type="button" onClick={() => void refetch()} disabled={isFetching} className={REFRESH} style={BUTTON_TEXT}>
+              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
               به‌روزرسانی
             </button>
           </div>
