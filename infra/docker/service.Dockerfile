@@ -16,7 +16,7 @@ COPY backend/services/media/package.json ./backend/services/media/
 COPY backend/services/notifications-ops/package.json ./backend/services/notifications-ops/
 COPY frontend/package.json ./frontend/
 
-RUN npm install
+RUN npm install --include=dev --no-audit --no-fund
 
 # Copy shared libraries, backend common, and target service source
 COPY packages ./packages
