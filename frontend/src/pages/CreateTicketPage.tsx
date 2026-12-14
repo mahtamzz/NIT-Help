@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, getErrorMessage } from '@/lib/api';
@@ -48,6 +48,7 @@ interface ServiceOption {
   id: string;
   name: string;
   departmentName?: string;
+  categoryId?: string;
   categoryName?: string;
   description?: string;
   defaultPriority?: TicketPriority;
@@ -97,6 +98,7 @@ export const CreateTicketPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const preSelectedServiceId = searchParams.get('serviceId');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedServiceId, setSelectedServiceId] = useState(preSelectedServiceId || '');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
@@ -132,12 +134,52 @@ export const CreateTicketPage: React.FC = () => {
     enabled: Boolean(selectedServiceId),
   });
 
+  const categories = useMemo(() => {
+    if (!Array.isArray(services)) return [];
+    const seen = new Map<string, string>();
+    for (const s of services) {
+      const catId = s.categoryId || s.categoryName || '__other__';
+      if (!seen.has(catId)) {
+        seen.set(catId, s.categoryName || 'سایر خدمات');
+      }
+    }
+    return Array.from(seen.entries()).map(([id, name]) => ({ id, name }));
+  }, [services]);
+
+  const filteredServices = useMemo(() => {
+    if (!Array.isArray(services) || !selectedCategoryId) return [];
+    return services.filter(
+      (s) => (s.categoryId || s.categoryName || '__other__') === selectedCategoryId,
+    );
+  }, [services, selectedCategoryId]);
+
   useEffect(() => {
     if (Array.isArray(services) && selectedServiceId) {
       const found = services.find((s) => s.id === selectedServiceId);
-      if (found?.defaultPriority) setPriority(found.defaultPriority);
+      if (found) {
+        const catId = found.categoryId || found.categoryName || '__other__';
+        if (selectedCategoryId !== catId) {
+          setSelectedCategoryId(catId);
+        }
+        if (found.defaultPriority) setPriority(found.defaultPriority);
+      }
     }
   }, [services, selectedServiceId]);
+
+  const handleCategoryChange = (nextCategoryId: string) => {
+    setSelectedCategoryId(nextCategoryId);
+    if (selectedServiceId && Array.isArray(services)) {
+      const current = services.find((s) => s.id === selectedServiceId);
+      const currentCatId = current
+        ? current.categoryId || current.categoryName || '__other__'
+        : '';
+      if (currentCatId !== nextCategoryId) {
+        setSelectedServiceId('');
+      }
+    } else {
+      setSelectedServiceId('');
+    }
+  };
 
   useEffect(() => {
     if (copyStatus === 'idle') return;
@@ -317,8 +359,7 @@ export const CreateTicketPage: React.FC = () => {
             )}
             <fieldset disabled={isLoading} className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-6">
               <div className="min-w-0 space-y-4">
-                <div className="space-y-1.5">
-                  <FieldLabel htmlFor="ticket-service" required>انتخاب خدمت مورد نظر</FieldLabel>
+                <div className="space-y-2.5">
                   {isLoadingServices ? (
                     <div className="flex min-h-12 items-center gap-2 rounded-xl border border-border px-4 text-sm text-muted-foreground"><LoadingSpinner size="sm" /> دریافت خدمات...</div>
                   ) : isServicesError && !services ? (
@@ -327,18 +368,61 @@ export const CreateTicketPage: React.FC = () => {
                       <button type="button" style={BUTTON_TEXT} onClick={() => void refetchServices()} className={SECONDARY}><RefreshCw className="h-4 w-4" /> تلاش مجدد</button>
                     </div>
                   ) : (
-                    <div className="relative">
-                      <select id="ticket-service" required value={selectedServiceId} onChange={(e) => setSelectedServiceId(e.target.value)} style={CONTROL_TEXT} className={`${FIELD} h-12 appearance-none py-0 ps-3.5 pe-10 ${selectedServiceId ? '' : 'text-muted-foreground'}`}>
-                        <option value="">خدمت مرتبط با درخواست را انتخاب کنید</option>
-                        {(Array.isArray(services) ? services : []).map((s) => <option key={s.id} value={s.id}>{s.categoryName ? `[${s.categoryName}] ` : ''}{s.name}{s.departmentName ? ` (${s.departmentName})` : ''}</option>)}
-                      </select>
-                      <ChevronDown aria-hidden="true" className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <FieldLabel htmlFor="ticket-category" required>دسته‌بندی خدمت</FieldLabel>
+                        <div className="relative">
+                          <select
+                            id="ticket-category"
+                            required
+                            value={selectedCategoryId}
+                            onChange={(e) => handleCategoryChange(e.target.value)}
+                            style={CONTROL_TEXT}
+                            className={`${FIELD} h-11 cursor-pointer appearance-none py-0 ps-3.5 pe-10 ${selectedCategoryId ? '' : 'text-muted-foreground'}`}
+                          >
+                            <option value="">انتخاب دسته‌بندی...</option>
+                            {categories.map((c) => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                          </select>
+                          <ChevronDown aria-hidden="true" className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <FieldLabel htmlFor="ticket-service" required>نوع خدمت</FieldLabel>
+                        <div className="relative">
+                          <select
+                            id="ticket-service"
+                            required
+                            disabled={!selectedCategoryId || filteredServices.length === 0}
+                            value={selectedServiceId}
+                            onChange={(e) => setSelectedServiceId(e.target.value)}
+                            style={CONTROL_TEXT}
+                            className={`${FIELD} h-11 cursor-pointer appearance-none py-0 ps-3.5 pe-10 ${selectedServiceId ? '' : 'text-muted-foreground'}`}
+                          >
+                            <option value="">
+                              {selectedCategoryId ? 'انتخاب خدمت...' : 'ابتدا دسته‌بندی را انتخاب کنید'}
+                            </option>
+                            {filteredServices.map((s) => (
+                              <option key={s.id} value={s.id}>{s.name}</option>
+                            ))}
+                          </select>
+                          <ChevronDown aria-hidden="true" className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        </div>
+                      </div>
                     </div>
                   )}
                   {services?.length === 0 && <p className="text-xs leading-6 text-muted-foreground">در حال حاضر خدمتی برای انتخاب وجود ندارد.</p>}
-                  {selectedServiceObj?.description && (
+                  {selectedServiceObj && (selectedServiceObj.description || selectedServiceObj.departmentName) && (
                     <div className="flex items-start gap-2 rounded-lg bg-[#EAF2FC] px-3 py-2 text-xs leading-6 text-[#294D70] dark:bg-[#203B5B] dark:text-[#C3D0E0]">
-                      <Info className="mt-1 h-4 w-4 shrink-0" /> <span>{selectedServiceObj.description}</span>
+                      <Info className="mt-1 h-4 w-4 shrink-0" />
+                      <div className="min-w-0">
+                        {selectedServiceObj.departmentName && (
+                          <span className="font-semibold">واحد پاسخگو: {selectedServiceObj.departmentName}</span>
+                        )}
+                        {selectedServiceObj.departmentName && selectedServiceObj.description && ' — '}
+                        {selectedServiceObj.description && <span>{selectedServiceObj.description}</span>}
+                      </div>
                     </div>
                   )}
                   {relatedVideos.length > 0 && (
