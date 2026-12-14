@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
+import { StorageModule } from '../storage/storage.module';
 import {
   ATTACHMENT_REPOSITORY,
   AttachmentRepositoryPort,
@@ -19,11 +20,11 @@ import { UploadAttachmentUseCase } from './application/use-cases/upload-attachme
 import { CoreTcpTicketAccessAdapter } from './infrastructure/adapters/core-tcp-ticket-access.adapter';
 import { RabbitMqMediaEventPublisher } from './infrastructure/adapters/rabbitmq-media-event-publisher.adapter';
 import { PrismaAttachmentRepository } from './infrastructure/persistence/prisma-attachment.repository';
-import { LocalDiskStorageAdapter } from './infrastructure/storage/local-disk-storage.adapter';
 import { AttachmentsController } from './presentation/attachments.controller';
 
 @Module({
   imports: [
+    StorageModule,
     ClientsModule.register([
       {
         name: 'CORE_CLIENT',
@@ -37,7 +38,6 @@ import { AttachmentsController } from './presentation/attachments.controller';
   ],
   controllers: [AttachmentsController],
   providers: [
-    { provide: STORAGE_PORT, useClass: LocalDiskStorageAdapter },
     { provide: ATTACHMENT_REPOSITORY, useClass: PrismaAttachmentRepository },
     { provide: TICKET_ACCESS_PORT, useClass: CoreTcpTicketAccessAdapter },
     { provide: MEDIA_EVENT_PUBLISHER, useClass: RabbitMqMediaEventPublisher },

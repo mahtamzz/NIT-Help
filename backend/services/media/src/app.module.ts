@@ -10,6 +10,7 @@ import {
 import { AttachmentsModule } from './attachments/attachments.module';
 import { MediaRpcController } from './media-rpc.controller';
 import { PrismaModule } from './prisma/prisma.module';
+import { VideosModule } from './videos/videos.module';
 
 const HealthController = createHealthController('media');
 
@@ -19,6 +20,7 @@ const HealthController = createHealthController('media');
     PrismaModule,
     EventBusModule,
     AttachmentsModule,
+    VideosModule,
   ],
   controllers: [HealthController, MediaRpcController],
   providers: [

@@ -149,10 +149,18 @@ server {
         proxy_pass http://core_service;
     }
 
-    # 3. Media Service - Attachments Upload & Download
+    # 3. Media Service - Attachments & Tutorial Videos
     location /api/attachments {
         include /etc/nginx/snippets/protected-auth.conf;
         proxy_request_buffering off;
+        proxy_pass http://media_service;
+    }
+
+    location /api/videos {
+        include /etc/nginx/snippets/protected-auth.conf;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        client_max_body_size 150m;
         proxy_pass http://media_service;
     }
 

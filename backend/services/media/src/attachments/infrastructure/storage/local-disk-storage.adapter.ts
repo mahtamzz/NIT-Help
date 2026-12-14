@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
-import { StoragePort } from '../../application/ports/storage.port';
+import { StorageStreamTarget, StreamableStoragePort } from '../../../storage/storage.types';
 import { StorageDownloadTarget } from '../../domain/attachment.types';
 
 @Injectable()
-export class LocalDiskStorageAdapter implements StoragePort {
+export class LocalDiskStorageAdapter implements StreamableStoragePort {
   private readonly uploadDir = path.resolve(process.env.UPLOAD_DIR || './uploads');
 
   constructor() {
@@ -29,6 +29,61 @@ export class LocalDiskStorageAdapter implements StoragePort {
       return null;
     }
     return { kind: 'file', filePath };
+  }
+
+  async getStreamTarget(
+    storageKey: string,
+    rangeHeader?: string,
+  ): Promise<StorageStreamTarget | null> {
+    const filePath = this.resolveSafePath(storageKey);
+    let stat: fs.Stats;
+    try {
+      stat = await fs.promises.stat(filePath);
+    } catch {
+      return null;
+    }
+
+    const totalSize = stat.size;
+    if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+      const [rawStart, rawEnd] = rangeHeader.replace(/^bytes=/, '').split('-');
+      let start = rawStart ? Number(rawStart) : NaN;
+      let end = rawEnd ? Number(rawEnd) : NaN;
+
+      if (Number.isNaN(start) && !Number.isNaN(end)) {
+        // Suffix range: bytes=-500
+        start = Math.max(0, totalSize - end);
+        end = totalSize - 1;
+      } else if (!Number.isNaN(start) && Number.isNaN(end)) {
+        end = totalSize - 1;
+      }
+
+      if (
+        Number.isNaN(start) ||
+        Number.isNaN(end) ||
+        start < 0 ||
+        end >= totalSize ||
+        start > end
+      ) {
+        return {
+          stream: fs.createReadStream(filePath, { start: 0, end: 0 }),
+          statusCode: 416,
+          contentRange: `bytes */${totalSize}`,
+        };
+      }
+
+      return {
+        stream: fs.createReadStream(filePath, { start, end }),
+        statusCode: 206,
+        contentLength: end - start + 1,
+        contentRange: `bytes ${start}-${end}/${totalSize}`,
+      };
+    }
+
+    return {
+      stream: fs.createReadStream(filePath),
+      statusCode: 200,
+      contentLength: totalSize,
+    };
   }
 
   async delete(storageKey: string): Promise<void> {

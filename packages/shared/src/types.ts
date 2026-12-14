@@ -66,6 +66,19 @@ export interface TicketAttachmentSummary {
   size: number;
 }
 
+export interface TutorialVideoSummary {
+  id: string;
+  title: string;
+  serviceIds: string[];
+  uploadedById: string;
+  originalName: string;
+  storageKey: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TicketMessageSummary {
   id: string;
   ticketId: string;

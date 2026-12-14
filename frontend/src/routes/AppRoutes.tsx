@@ -9,6 +9,7 @@ import { TicketsPage } from '@/pages/TicketsPage';
 import { CreateTicketPage } from '@/pages/CreateTicketPage';
 import { TicketDetailPage } from '@/pages/TicketDetailPage';
 import { ServicesPage } from '@/pages/ServicesPage';
+import { VideosPage } from '@/pages/VideosPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
 import { UsersManagementPage } from '@/pages/admin/UsersManagementPage';
 import { DepartmentsManagementPage } from '@/pages/admin/DepartmentsManagementPage';
@@ -83,6 +84,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="tickets/new" element={<CreateTicketPage />} />
         <Route path="tickets/:id" element={<TicketDetailPage />} />
         <Route path="services" element={<ServicesPage />} />
+        <Route path="videos" element={<VideosPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
 
         {/* Manager & Admin Routes */}

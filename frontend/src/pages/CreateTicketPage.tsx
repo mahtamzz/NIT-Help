@@ -2,11 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, getErrorMessage } from '@/lib/api';
-import { TicketPriority, TicketPriorityLabelsPersian } from '@nit-help/shared';
+import {
+  TicketPriority,
+  TicketPriorityLabelsPersian,
+  TutorialVideoSummary,
+} from '@nit-help/shared';
 import { LoadingSpinner } from '@/components/ui/empty-state';
+import { VideoPlayerModal } from '@/components/VideoPlayerModal';
 import {
   AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown,
-  Copy, FileText, Info, Paperclip, Plus, RefreshCw, Send, Upload, X,
+  Copy, FileText, Info, Paperclip, PlayCircle, Plus, RefreshCw, Send, Upload, Video, X,
 } from 'lucide-react';
 
 // Keep form surfaces stable while typing; do not inherit dashboard hover motion.
@@ -104,6 +109,7 @@ export const CreateTicketPage: React.FC = () => {
   const [createdTicket, setCreatedTicket] = useState<CreatedTicket | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [activeVideo, setActiveVideo] = useState<TutorialVideoSummary | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
 
@@ -113,6 +119,17 @@ export const CreateTicketPage: React.FC = () => {
       const res = await api.get('/services');
       return normalizeServices(res.data);
     },
+  });
+
+  const { data: relatedVideos = [] } = useQuery<TutorialVideoSummary[]>({
+    queryKey: ['service-tutorial-videos', selectedServiceId],
+    queryFn: async () => {
+      const res = await api.get(
+        `/videos?serviceId=${encodeURIComponent(selectedServiceId)}`,
+      );
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    enabled: Boolean(selectedServiceId),
   });
 
   useEffect(() => {
@@ -324,6 +341,46 @@ export const CreateTicketPage: React.FC = () => {
                       <Info className="mt-1 h-4 w-4 shrink-0" /> <span>{selectedServiceObj.description}</span>
                     </div>
                   )}
+                  {relatedVideos.length > 0 && (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-[#D4B475]/55 bg-[#FFF9EB] p-3.5 text-xs leading-6 text-[#694916] dark:border-[#7B6235] dark:bg-[#352B1B] dark:text-[#F4DCAC]"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <Video className="mt-0.5 h-4 w-4 shrink-0 text-[#B47818] dark:text-[#ECC476]" />
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div>
+                            <p className="font-bold">
+                              ویدیوی آموزشی مرتبط با این خدمت موجود است
+                            </p>
+                            <p className="mt-0.5 opacity-90">
+                              ممکن است پاسخ مشکل شما در ویدیوی آموزشی زیر وجود داشته باشد. پیش از ثبت تیکت، می‌توانید آن را مشاهده کنید:
+                            </p>
+                          </div>
+                          <div className="flex flex-col gap-2">
+                            {relatedVideos.map((video) => (
+                              <div
+                                key={video.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E6CF9E] bg-white/80 px-3 py-2 dark:border-[#5D4B2B] dark:bg-[#261F14]"
+                              >
+                                <span className="font-semibold text-foreground">
+                                  {video.title}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveVideo(video)}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#173B63] px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#245488] dark:bg-[#245488] dark:hover:bg-[#31679D]"
+                                >
+                                  <PlayCircle className="h-3.5 w-3.5" />
+                                  مشاهده ویدیو
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <FieldLabel htmlFor="ticket-subject" required>عنوان درخواست</FieldLabel>
@@ -391,6 +448,10 @@ export const CreateTicketPage: React.FC = () => {
           </footer>
         </form>
       </section>
+      <VideoPlayerModal
+        video={activeVideo}
+        onClose={() => setActiveVideo(null)}
+      />
     </div>
   );
 };

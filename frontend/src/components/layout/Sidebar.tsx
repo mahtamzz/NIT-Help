@@ -16,6 +16,7 @@ import {
   Settings2,
   ShieldAlert,
   GraduationCap,
+  Video,
   X,
 } from 'lucide-react';
 
@@ -66,6 +67,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       to: '/services',
       label: 'میز خدمت و کاتالوگ',
       icon: Layers,
+      show: true,
+    },
+    {
+      to: '/videos',
+      label: 'ویدیوهای آموزشی',
+      icon: Video,
       show: true,
     },
     {
